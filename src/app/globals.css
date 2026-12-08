@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Rendered Markdown (training content, notes). */
+.markdown {
+  @apply space-y-3 text-[15px] leading-relaxed text-slate-800;
+}
+.markdown h1 {
+  @apply mt-6 text-xl font-semibold text-slate-900;
+}
+.markdown h2 {
+  @apply mt-6 text-lg font-semibold text-slate-900;
+}
+.markdown h3 {
+  @apply mt-5 text-base font-semibold text-slate-900;
+}
+.markdown h1:first-child,
+.markdown h2:first-child,
+.markdown h3:first-child {
+  @apply mt-0;
+}
+.markdown ul {
+  @apply list-disc space-y-1.5 pl-6;
+}
+.markdown ol {
+  @apply list-decimal space-y-1.5 pl-6;
+}
+.markdown a {
+  @apply text-indigo-600 underline-offset-2 hover:underline;
+}
+.markdown strong {
+  @apply font-semibold text-slate-900;
+}
+.markdown img {
+  @apply my-2 max-h-[28rem] rounded-md border border-slate-200;
+}
+.markdown blockquote {
+  @apply border-l-4 border-amber-400 bg-amber-50 px-4 py-2 text-slate-700;
+}
+.markdown code {
+  @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em];
+}
+.markdown pre {
+  @apply overflow-x-auto rounded-md bg-slate-900 p-4 text-slate-100;
+}
+.markdown pre code {
+  @apply bg-transparent p-0;
+}
+.markdown table {
+  @apply w-full border-collapse text-sm;
+}
+.markdown th,
+.markdown td {
+  @apply border border-slate-200 px-3 py-1.5 text-left;
+}
+.markdown th {
+  @apply bg-slate-50 font-semibold;
+}
+.markdown hr {
+  @apply my-6 border-slate-200;
+}
