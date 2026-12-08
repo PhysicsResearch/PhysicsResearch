@@ -6,6 +6,8 @@ approved account.
 - **RealizeLab** (3D printing / fabrication lab)
   - **Machines**: inventory with serial numbers, acquisition date, cost, vendor, funding, warranty, manuals, free-form
     extra fields, and a maintenance log (with "next due" reminders and costs).
+  - **Bookings**: a week calendar where people block a machine for whole days or a time slot; everyone sees who
+    booked what, and the database refuses overlapping bookings.
   - **Chemicals**: inventory with CAS number, supplier and product links, GHS hazards, storage, expiry dates, and
     uploaded safety data sheets (PDF) or links to them.
   - **Training**: trainings divided into parts (text, images, video). Each part can end with a quiz; parts unlock in
@@ -30,6 +32,9 @@ Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
    4. `20261210000000_filaments.sql` — filament stock table
    5. `20261211000000_chemical_use.sql` — intended use and frequency of use for chemicals
    6. `20261212000000_withdrawals.sql` — usage log: members register what they take out of stock
+   7. `20261213000000_machine_access.sql` — which users may use which machines
+   8. `20261214000000_chemical_work_records.sql` — who worked with which chemical, when, with notes
+   9. `20261215000000_machine_bookings.sql` — machine bookings (week calendar; no double bookings)
 3. **Add the lab safety training (optional):** in a new query, paste [`supabase/seed.sql`](supabase/seed.sql) and
    **Run**. This creates the "REALIZE Lab — Safety and Usage Rules" training from the lab's Google Form quiz, as an
    **unpublished draft** (see [Reviewing the safety quiz](#reviewing-the-safety-quiz)).
@@ -77,8 +82,8 @@ Every push to the main branch then redeploys the site.
 | Role | Can do |
 | --- | --- |
 | Waiting for approval | Nothing except see that they are waiting. |
-| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); add maintenance entries and report a machine out of service; take trainings. |
-| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, create and edit trainings, view training records, sign people off, and approve users / change roles. |
+| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to (and cancel their own bookings before they start); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings. |
+| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines each user may use, book any machine for anyone and delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
 
 The rules are enforced inside the database (Row Level Security), not only in the web pages. Quiz answers are graded in
 the database too, so members can never download the answer key.

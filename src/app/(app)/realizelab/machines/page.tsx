@@ -27,7 +27,11 @@ export default async function MachinesPage({ searchParams }: PageProps<"/realize
     );
   }
   if (status) query = query.eq("status", status);
-  const machines = unwrap<Row[]>(await query);
+  const [machines, myAccess] = await Promise.all([
+    query.then(unwrap<Row[]>),
+    supabase.from("machine_authorizations").select("machine_id").eq("user_id", profile.id).then(unwrap<{ machine_id: string }[]>),
+  ]);
+  const mine = new Set(myAccess.map((a) => a.machine_id));
 
   return (
     <div>
@@ -71,6 +75,7 @@ export default async function MachinesPage({ searchParams }: PageProps<"/realize
                 <th className={tableClass.th}>Serial number</th>
                 <th className={tableClass.th}>Location</th>
                 <th className={tableClass.th}>Status</th>
+                <th className={tableClass.th}>Your access</th>
                 <th className={tableClass.th}>Acquired</th>
                 <th className={tableClass.th}>Next maintenance</th>
               </tr>
@@ -92,6 +97,9 @@ export default async function MachinesPage({ searchParams }: PageProps<"/realize
                     <td className={tableClass.td}>{m.location || "—"}</td>
                     <td className={tableClass.td}>
                       <Badge tone={optionTone(machineStatuses, m.status)}>{optionLabel(machineStatuses, m.status)}</Badge>
+                    </td>
+                    <td className={tableClass.td}>
+                      {mine.has(m.id) ? <Badge tone="green">✓ Allowed</Badge> : <span className="text-xs text-slate-400">Not given</span>}
                     </td>
                     <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(m.acquisition_date)}</td>
                     <td className={`${tableClass.td} whitespace-nowrap`}>

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { formatDate } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import type { Machine, MachineAuthorization } from "@/lib/types";
+import { unwrap } from "@/lib/utils";
 import { NameForm, PasswordForm } from "./account-forms";
 
 export const metadata: Metadata = { title: "Your account" };
@@ -11,6 +16,13 @@ const roleLabel = { pending: "Waiting for approval", member: "Member", admin: "A
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const profile = await requireUser();
   const { reset } = await searchParams;
+  const supabase = await createClient();
+  const myMachines =
+    profile.role === "pending"
+      ? []
+      : unwrap<(Pick<MachineAuthorization, "id" | "granted_at"> & { machine: Pick<Machine, "id" | "name"> | null })[]>(
+          await supabase.from("machine_authorizations").select("id, granted_at, machine:machines(id, name)").eq("user_id", profile.id),
+        ).sort((a, b) => (a.machine?.name ?? "").localeCompare(b.machine?.name ?? ""));
 
   return (
     <>
@@ -34,6 +46,30 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <PasswordForm />
           </Card>
         </div>
+        {profile.role !== "pending" && (
+          <Card title="Machines you may use" className="mt-6">
+            {myMachines.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                You have not been given access to any machine yet. Complete the required training and ask an admin.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {myMachines.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    {a.machine ? (
+                      <Link href={`/realizelab/machines/${a.machine.id}`} className="font-medium text-indigo-700 hover:underline">
+                        {a.machine.name}
+                      </Link>
+                    ) : (
+                      <span>Deleted machine</span>
+                    )}
+                    <span className="text-xs text-slate-500">since {formatDate(a.granted_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
       </main>
     </>
   );

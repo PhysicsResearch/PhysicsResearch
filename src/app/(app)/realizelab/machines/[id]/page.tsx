@@ -10,9 +10,23 @@ import { daysUntil, formatDate, formatMoney, relativeDays, today } from "@/lib/f
 import { nextMaintenanceDue } from "@/lib/lab";
 import { createClient } from "@/lib/supabase/server";
 import { moduleStateLabel, moduleStateTone, moduleStatus } from "@/lib/training";
-import type { MaintenanceLog, Machine, Profile, TrainingCompletion, TrainingModule, TrainingPart, TrainingProgress } from "@/lib/types";
+import type {
+  MachineAuthorization,
+  MaintenanceLog,
+  Machine,
+  Profile,
+  TrainingCompletion,
+  TrainingModule,
+  TrainingPart,
+  TrainingProgress,
+} from "@/lib/types";
 import { isUuid, unwrap } from "@/lib/utils";
 import { deleteMachine, deleteMaintenanceLog } from "../actions";
+import { revokeMachineAccess } from "../../../admin/access-actions";
+import { type AccessOption, GrantAccessForm } from "../../../admin/grant-access-form";
+import { BookingForm } from "../../bookings/booking-form";
+import { BookingList } from "../../bookings/booking-list";
+import { bookingSelect, type BookingRow, unbookableStatuses } from "../../bookings/data";
 import { MaintenanceForm } from "./maintenance-form";
 
 export const metadata: Metadata = { title: "Machine" };
@@ -23,7 +37,8 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [machine, logs, people] = await Promise.all([
+  const nowDate = new Date();
+  const [machine, logs, people, access, bookings] = await Promise.all([
     supabase.from("machines").select("*").eq("id", id).maybeSingle().then(unwrap<Machine | null>),
     supabase
       .from("maintenance_logs")
@@ -32,7 +47,21 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .then(unwrap<MaintenanceLog[]>),
-    supabase.from("profiles").select("id, full_name, email").then(unwrap<Pick<Profile, "id" | "full_name" | "email">[]>),
+    supabase.from("profiles").select("id, full_name, email, role").then(unwrap<Pick<Profile, "id" | "full_name" | "email" | "role">[]>),
+    supabase
+      .from("machine_authorizations")
+      .select("*")
+      .eq("machine_id", id)
+      .order("granted_at")
+      .then(unwrap<MachineAuthorization[]>),
+    supabase
+      .from("machine_bookings")
+      .select(bookingSelect)
+      .eq("machine_id", id)
+      .gt("ends_at", nowDate.toISOString())
+      .order("starts_at")
+      .limit(30)
+      .then(unwrap<BookingRow[]>),
   ]);
   if (!machine) notFound();
 
@@ -41,6 +70,18 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
   const due = nextMaintenanceDue(logs);
   const totalMaintenanceCost = logs.reduce((sum, log) => sum + Number(log.cost ?? 0), 0);
   const training = machine.required_module_id ? await loadTraining(machine.required_module_id, profile.id) : null;
+  const myAccess = access.some((a) => a.user_id === profile.id);
+  const authorizedPeople = access
+    .map((a) => ({ access: a, person: peopleById.get(a.user_id) }))
+    .sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
+  const mayBook = isAdmin ? machine.status !== "retired" : myAccess && !unbookableStatuses.includes(machine.status);
+  const bookingPeople = isAdmin
+    ? people
+        .filter((p) => p.role !== "pending")
+        .map((p) => ({ id: p.id, name: displayName(p) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : undefined;
+  const accessOptions = isAdmin ? await personOptions(machine, people, new Set(access.map((a) => a.user_id))) : [];
 
   return (
     <div className="space-y-6">
@@ -64,6 +105,19 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
           )
         }
       />
+
+      <div
+        className={`rounded-lg border px-4 py-3 text-sm ${myAccess ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+      >
+        {myAccess ? (
+          <strong>✓ You have been given access to this machine.</strong>
+        ) : (
+          <>
+            <strong>You have not been given access to this machine yet.</strong> Ask an admin
+            {machine.required_module_id ? " after completing the required training." : "."}
+          </>
+        )}
+      </div>
 
       {training && (
         <div
@@ -136,6 +190,91 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
         </Card>
       </div>
 
+      <Card
+        title="Bookings"
+        actions={
+          <Link href="/realizelab/bookings" className="text-sm text-indigo-600 hover:underline">
+            Week view
+          </Link>
+        }
+      >
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <h3 className="mb-1 text-sm font-medium text-slate-700">Coming up</h3>
+            <BookingList
+              rows={bookings}
+              me={profile}
+              now={nowDate.getTime()}
+              showPerson
+              empty="No upcoming bookings: the machine is free."
+            />
+          </div>
+          <div className="lg:col-span-2 lg:border-l lg:border-slate-100 lg:pl-6">
+            <h3 className="mb-2 text-sm font-medium text-slate-700">Book this machine</h3>
+            {mayBook ? (
+              <BookingForm fixedMachineId={machine.id} people={bookingPeople} currentUserId={profile.id} today={today()} />
+            ) : (
+              <p className="text-sm text-slate-500">
+                {machine.status === "retired" || (myAccess && unbookableStatuses.includes(machine.status))
+                  ? `This machine is ${optionLabel(machineStatuses, machine.status).toLowerCase()} and cannot be booked.`
+                  : "Only people who have been given access to this machine can book it."}
+              </p>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <Card title={`Who may use this machine (${access.length})`}>
+        <div className="space-y-4">
+          {authorizedPeople.length === 0 ? (
+            <p className="text-sm text-slate-500">No one has been given access yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {authorizedPeople.map(({ access: a, person }) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <div className="min-w-0 text-sm">
+                    {isAdmin ? (
+                      <Link href={`/admin/users/${a.user_id}`} className="font-medium text-indigo-700 hover:underline">
+                        {displayName(person)}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-slate-800">{displayName(person)}</span>
+                    )}
+                    <span className="text-xs text-slate-500">
+                      {" "}
+                      · since {formatDate(a.granted_at)}
+                      {a.note && ` · ${a.note}`}
+                    </span>
+                  </div>
+                  {isAdmin && (
+                    <form action={revokeMachineAccess.bind(null, a.id)}>
+                      <SubmitButton
+                        variant="dangerGhost"
+                        className="!px-2 !py-1 text-xs"
+                        confirm={`Remove ${displayName(person)}'s access to ${machine.name}?`}
+                      >
+                        Remove
+                      </SubmitButton>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {isAdmin && (
+            <div className="border-t border-slate-100 pt-4">
+              <h3 className="mb-2 text-sm font-medium text-slate-700">Give someone access</h3>
+              <GrantAccessForm
+                fixed={{ name: "machine_id", value: machine.id }}
+                selectName="user_id"
+                placeholder="Choose a person…"
+                options={accessOptions}
+              />
+            </div>
+          )}
+        </div>
+      </Card>
+
       <Card title="Add maintenance entry">
         <MaintenanceForm machineId={machine.id} defaultPerformer={displayName(profile)} today={today()} />
       </Card>
@@ -179,6 +318,34 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
       </Card>
     </div>
   );
+}
+
+/** Approved people without access yet, for the admin dropdown; flags those without valid required training. */
+async function personOptions(
+  machine: Machine,
+  people: Pick<Profile, "id" | "full_name" | "email" | "role">[],
+  alreadyGranted: Set<string>,
+): Promise<AccessOption[]> {
+  let hasValidTraining: (userId: string) => boolean = () => true;
+  if (machine.required_module_id) {
+    const supabase = await createClient();
+    const [module, completions] = await Promise.all([
+      supabase.from("training_modules").select("*").eq("id", machine.required_module_id).maybeSingle().then(unwrap<TrainingModule | null>),
+      supabase
+        .from("training_completions")
+        .select("user_id, module_id, completed_at")
+        .eq("module_id", machine.required_module_id)
+        .then(unwrap<Pick<TrainingCompletion, "user_id" | "module_id" | "completed_at">[]>),
+    ]);
+    if (module) {
+      hasValidTraining = (userId) =>
+        moduleStatus(module, [], [], completions.filter((c) => c.user_id === userId)).state === "completed";
+    }
+  }
+  return people
+    .filter((p) => p.role !== "pending" && !alreadyGranted.has(p.id))
+    .sort((a, b) => displayName(a).localeCompare(displayName(b)))
+    .map((p) => ({ value: p.id, label: hasValidTraining(p.id) ? displayName(p) : `${displayName(p)} — required training not done` }));
 }
 
 async function loadTraining(moduleId: string, userId: string) {

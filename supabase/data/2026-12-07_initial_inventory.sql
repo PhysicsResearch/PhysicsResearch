@@ -221,6 +221,16 @@ Use **nitrile** gloves: latex, sulfur-containing clays and tin-cure silicones st
    $n$Two-component platinum-cure silicone rubber, mixed 1:1 by weight, for soft, flexible moulds (about 12 Shore A). Working time about 40–45 minutes, sets in about 3 hours at room temperature. Sold as non-toxic and odourless; no hazard classification was found.
 Use **nitrile** gloves: latex, sulfur-containing clays and tin-cure silicones stop platinum silicone from curing. Upload the SDS when available.$n$,
    '[]'),
+  ('Reschimica R PRO 10 soft mould silicone (1:1), Reschimica shop', null, null, 'Silicone', 'Reschimica', null,
+   'https://www.reschimica.com/gb/silicone-rubbers/121-227-r-pro-10-liquid-silicone-rubber-for-soft-molds.html#/107-packaging-1_kg_500_gr_a_500_gr_b', 1, 'kg', null, '{}'::text[],
+   $n$Same product as the Amazon.nl order, bought directly from Reschimica: 1 kg kit (500 g part A + 500 g part B). Two-component platinum-cure silicone rubber, mixed 1:1 by weight, for soft, flexible moulds (about 10–12 Shore A). Working time about 40–45 minutes, sets in about 3 hours at room temperature. Sold as non-toxic and odourless; no hazard classification was found.
+Use **nitrile** gloves: latex, sulfur-containing clays and tin-cure silicones stop platinum silicone from curing. Add the price, and upload the SDS when available.$n$,
+   '[]'),
+  ('Reschimica R PRO GLASS translucent mould silicone (1:1)', null, null, 'Silicone', 'Reschimica', null,
+   'https://www.reschimica.com/gb/silicone-rubbers/1694-1134-r-pro-glass-crystal-clear-liquid-silicone-rubber-for-soft-flexible-molds.html#/107-packaging-1_kg_500_gr_a_500_gr_b', 1, 'kg', null, '{}'::text[],
+   $n$1 kg kit (500 g part A + 500 g part B). Translucent two-component silicone rubber, mixed 1:1 by weight, for soft, flexible moulds you can see through (resin, wax, plaster, concrete); about 12 Shore A. Working time about 40–45 minutes, cured in about 3 hours at 23 °C. Can be tinted with silicone pigments. Sold as non-toxic and odourless; no hazard classification was found.
+Like the other 1:1 R PRO silicones, use **nitrile** gloves: latex, sulfur-containing clays and tin-cure silicones can stop it from curing. Add the price, and upload the SDS when available.$n$,
+   '[]'),
   ('INBUS 79560 threadlocker, medium strength', null, null, 'Threadlocker', 'Amazon.nl', '79560',
    'https://www.amazon.nl/dp/B0BX441D3Y', 40, 'g', null, '{irritant}'::text[],
    $n$Blue, medium-strength anaerobic threadlocker for M6–M36 metal threads (removable with hand tools); made by INBUS Werkzeug GmbH. **No safety data sheet was found for this product**: medium-strength methacrylate threadlockers are usually classified "Warning" — may cause an allergic skin reaction (H317). Wear nitrile gloves, ask the seller for the SDS and correct the hazards if needed.$n$,

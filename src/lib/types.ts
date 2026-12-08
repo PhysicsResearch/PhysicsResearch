@@ -32,6 +32,37 @@ export type Machine = {
   updated_at: string;
 };
 
+/** A user may use a machine (granted by an admin). */
+export type MachineAuthorization = {
+  id: string;
+  user_id: string;
+  machine_id: string;
+  note: string | null;
+  granted_by: string | null;
+  granted_at: string;
+};
+
+/** A machine blocked by someone from starts_at until ends_at (exclusive). */
+export type MachineBooking = {
+  id: string;
+  machine_id: string;
+  user_id: string;
+  starts_at: string;
+  ends_at: string;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type QuizAttempt = {
+  id: string;
+  user_id: string;
+  part_id: string;
+  score: number;
+  passed: boolean;
+  created_at: string;
+};
+
 export type MaintenanceLog = {
   id: string;
   machine_id: string;
@@ -92,6 +123,19 @@ export type Filament = {
   location: string | null;
   notes: string | null;
   custom_fields: CustomField[];
+  created_at: string;
+  updated_at: string;
+};
+
+/** Someone worked with a chemical during a period (ended_on null = still ongoing). */
+export type ChemicalWorkRecord = {
+  id: string;
+  chemical_id: string;
+  user_id: string;
+  started_on: string;
+  ended_on: string | null;
+  note: string | null;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 };

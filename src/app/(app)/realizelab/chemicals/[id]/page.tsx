@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/form-controls";
 import { Markdown } from "@/components/markdown";
 import { Badge, ButtonLink, Card, DetailList, ExternalLink, PageHeader } from "@/components/ui";
-import { requireMember } from "@/lib/auth";
+import { displayName, requireMember } from "@/lib/auth";
 import {
   chemicalStatuses,
   chemicalUseFrequencies,
@@ -16,13 +16,14 @@ import {
 } from "@/lib/config";
 import { daysUntil, formatDate, formatDateTime, formatMoney, formatNumber, relativeDays, today } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Chemical } from "@/lib/types";
+import type { Chemical, Profile } from "@/lib/types";
 import { fileNameFromPath, isUuid, unwrap } from "@/lib/utils";
 import { deleteChemical, markChemicalReceived } from "../actions";
 import { HazardBadges } from "../hazard-badges";
 import { itemUsage, knownProjects } from "../../usage/data";
 import { UsageTable } from "../../usage/usage-table";
 import { WithdrawalForm } from "../../usage/withdrawal-form";
+import { WorkRecords, type WorkRecordRow } from "./work-records";
 
 export const metadata: Metadata = { title: "Chemical" };
 
@@ -38,7 +39,26 @@ export default async function ChemicalPage({ params }: PageProps<"/realizelab/ch
   const expiresIn = c.expires_on ? daysUntil(c.expires_on) : null;
   const forbiddenReason = c.custom_fields.find((f) => f.key === forbiddenReasonField)?.value;
   const canTake = !nonStockChemicalStatuses.includes(c.status);
-  const [usage, projects] = await Promise.all([itemUsage(supabase, "chemical_id", c.id), knownProjects(supabase)]);
+  const [usage, projects, workRecords, people] = await Promise.all([
+    itemUsage(supabase, "chemical_id", c.id),
+    knownProjects(supabase),
+    supabase
+      .from("chemical_work_records")
+      .select("*, person:profiles!chemical_work_records_user_fkey(id, full_name, email)")
+      .eq("chemical_id", c.id)
+      .order("started_on", { ascending: false })
+      .then(unwrap<WorkRecordRow[]>),
+    profile.role === "admin"
+      ? supabase
+          .from("profiles")
+          .select("id, full_name, email")
+          .neq("role", "pending")
+          .then(unwrap<Pick<Profile, "id" | "full_name" | "email">[]>)
+      : Promise.resolve([]),
+  ]);
+  const peopleOptions = people
+    .map((p) => ({ id: p.id, name: displayName(p) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-6">
@@ -167,6 +187,8 @@ export default async function ChemicalPage({ params }: PageProps<"/realizelab/ch
           <UsageTable rows={usage} canDelete={profile.role === "admin"} />
         </Card>
       </div>
+
+      <WorkRecords chemicalId={c.id} records={workRecords} usage={usage} people={peopleOptions} me={profile} today={today()} />
     </div>
   );
 }

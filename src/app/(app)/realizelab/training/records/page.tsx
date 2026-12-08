@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SubmitButton } from "@/components/form-controls";
 import { Badge, EmptyState, PageHeader, tableClass } from "@/components/ui";
 import { displayName, requireAdmin } from "@/lib/auth";
@@ -28,7 +29,7 @@ export default async function TrainingRecordsPage() {
       <PageHeader
         back={{ href: "/realizelab/training", label: "Training" }}
         title="Training records"
-        description="Who completed which training, and until when it is valid. “Sign off” records a completion done in person (for example a practical machine introduction)."
+        description="Who completed which training, and until when it is valid. “Sign off” records a completion done in person (for example a practical machine introduction). Click a name to see every test result and the machines the person may use."
       />
 
       {modules.length === 0 || people.length === 0 ? (
@@ -53,7 +54,9 @@ export default async function TrainingRecordsPage() {
                 return (
                   <tr key={person.id} className={tableClass.row}>
                     <td className={tableClass.td}>
-                      <div className="font-medium text-slate-900">{displayName(person)}</div>
+                      <Link href={`/admin/users/${person.id}`} className="font-medium text-indigo-700 hover:underline">
+                        {displayName(person)}
+                      </Link>
                       <div className="text-xs text-slate-500">{person.email}</div>
                     </td>
                     {modules.map((m) => {
