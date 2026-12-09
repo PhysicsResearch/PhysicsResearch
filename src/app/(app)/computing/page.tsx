@@ -4,7 +4,7 @@ import { site } from "@/lib/config";
 
 export const metadata: Metadata = { title: site.clusterName };
 
-export default function ClusterPage() {
+export default function ComputingPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader title={site.clusterName} description={site.clusterDescription} />

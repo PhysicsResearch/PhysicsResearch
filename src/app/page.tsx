@@ -29,8 +29,8 @@ export default async function HomePage() {
             <p className="text-sm font-medium uppercase tracking-widest text-indigo-200">{site.tagline}</p>
             <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">{site.groupName}</h1>
             <p className="mt-4 max-w-2xl text-lg text-indigo-100">
-              Internal portal for the group&apos;s facilities: the {site.labName} fabrication lab and the{" "}
-              {site.clusterName.toLowerCase()}.
+              Internal portal for the group&apos;s facilities: the {site.labName} fabrication lab and {site.clusterName}{" "}
+              (the computer cluster).
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               {isMember ? (
@@ -61,7 +61,7 @@ export default async function HomePage() {
             title={site.clusterName}
             description={site.clusterDescription}
             features={["Documentation & access requests", "Usage guidelines", "Coming soon"]}
-            href={isMember ? "/cluster" : null}
+            href={isMember ? "/computing" : null}
           />
         </section>
 

@@ -5,7 +5,8 @@ approved account.
 
 - **RealizeLab** (3D printing / fabrication lab)
   - **Overview**: *My machines* and *My chemicals* list what each person has been allowed to use (admins assign
-    them per user on the Users page), with their next booking and quick links.
+    them per user on the Users page), with their next booking and quick links. Both sections fold away (click the
+    title); each person's choice is remembered.
   - **Machines**: inventory with serial numbers, acquisition date, cost, vendor, funding, warranty, manuals, free-form
     extra fields, and a maintenance log (with "next due" reminders and costs).
   - **Bookings**: a week calendar where people block a machine for whole days or a time slot; everyone sees who
@@ -15,7 +16,7 @@ approved account.
   - **Training**: trainings divided into parts (text, images, video). Each part can end with a quiz; parts unlock in
     order. Completions are recorded and can expire (e.g. renew every 6 months). Admins see a records overview and can
     sign people off for in-person training.
-- **Computer Cluster**: placeholder page for now.
+- **Computing & Data** (`/computing`): the computer cluster; placeholder page for now.
 
 Built with [Next.js](https://nextjs.org) 16, [Supabase](https://supabase.com) (database, login, file storage) and
 Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
@@ -136,7 +137,7 @@ src/
     realizelab/machines/    machine inventory + maintenance log
     realizelab/chemicals/   chemical inventory + safety data sheets
     realizelab/training/    trainings, quizzes, manage/, records/
-    cluster/                computer cluster (placeholder)
+    computing/              Computing & Data: computer cluster (placeholder)
     admin/                  user approval and roles
 ```
 

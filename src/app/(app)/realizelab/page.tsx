@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import { CollapsibleCard } from "@/components/collapsible-card";
 import { Badge, Card, PageHeader, ProgressBar } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { chemicalStatuses, machineStatuses, nonStockChemicalStatuses, optionLabel, optionTone, site, warnDays } from "@/lib/config";
 import { daysUntil, formatDate, relativeDays, today } from "@/lib/format";
 import { nextMaintenanceDue } from "@/lib/lab";
+import { openSectionCookie } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/server";
 import { moduleStateLabel, moduleStateTone, moduleStatus } from "@/lib/training";
 import type {
@@ -87,6 +90,9 @@ export default async function RealizeLabOverview() {
     return m ? moduleStatus(m, parts, progress, completions).state !== "completed" : false;
   };
   const todayStr = today();
+  const cookieStore = await cookies();
+  const isOpen = (id: string) => cookieStore.get(openSectionCookie(id))?.value === "1";
+  const names = (rows: { name: string }[]) => (rows.length === 0 ? "None yet" : rows.map((r) => r.name).join(", "));
 
   const statusCounts = machineStatuses.map((s) => ({ ...s, count: machines.filter((m) => m.status === s.value).length }));
 
@@ -114,9 +120,12 @@ export default async function RealizeLabOverview() {
     <div className="space-y-6">
       <PageHeader title={site.labName} description={site.labDescription} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <CollapsibleCard
+          id="my-machines"
+          defaultOpen={isOpen("my-machines")}
           title={`My machines (${myMachines.length})`}
+          preview={names(myMachines)}
           actions={
             <Link href="/realizelab/bookings" className="text-sm text-indigo-600 hover:underline">
               Bookings
@@ -164,10 +173,13 @@ export default async function RealizeLabOverview() {
               })}
             </ul>
           )}
-        </Card>
+        </CollapsibleCard>
 
-        <Card
+        <CollapsibleCard
+          id="my-chemicals"
+          defaultOpen={isOpen("my-chemicals")}
           title={`My chemicals (${myChemicals.length})`}
+          preview={names(myChemicals)}
           actions={
             <Link href="/realizelab/chemicals" className="text-sm text-indigo-600 hover:underline">
               All chemicals
@@ -204,7 +216,7 @@ export default async function RealizeLabOverview() {
               ))}
             </ul>
           )}
-        </Card>
+        </CollapsibleCard>
       </div>
       {isAdmin && (
         <p className="-mt-3 text-xs text-slate-500">

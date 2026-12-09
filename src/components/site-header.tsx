@@ -29,7 +29,7 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
         {isMember && (
           <nav className="flex flex-wrap items-center gap-1">
             <NavLink href="/realizelab">{site.labName}</NavLink>
-            <NavLink href="/cluster">{site.clusterName}</NavLink>
+            <NavLink href="/computing">{site.clusterName}</NavLink>
             {profile.role === "admin" && <NavLink href="/admin">Admin</NavLink>}
           </nav>
         )}

@@ -13,8 +13,8 @@ export const site = {
   labName: "RealizeLab",
   labDescription:
     "Our 3D printing and fabrication lab: machine inventory and maintenance, chemical safety and user training.",
-  clusterName: "Computer Cluster",
-  clusterDescription: "High-performance computing resources for the group's simulations and data analysis.",
+  clusterName: "Computing & Data",
+  clusterDescription: "The group's computer cluster and research data: resources for simulations and data analysis.",
   /** Used to format dates and money. */
   locale: "en-GB",
   timeZone: "Europe/Amsterdam",
