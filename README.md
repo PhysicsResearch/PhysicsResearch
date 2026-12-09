@@ -13,9 +13,11 @@ approved account.
     booked what, and the database refuses overlapping bookings.
   - **Chemicals**: inventory with CAS number, supplier and product links, GHS hazards, storage, expiry dates, and
     uploaded safety data sheets (PDF) or links to them.
-- **Computing & Data** (`/computing`): the computer cluster. For now: the intro video (admins upload or replace it on
-  the page; it is stored privately and only signed-in members can watch it) and the person's Computing & Data
-  trainings.
+- **Computing & Data** (`/computing`): a user guide for the computer cluster and research data, with a contents tree
+  on the side (Introduction, Getting access, Remote desktop, Data storage, Software, Monte Carlo, GPU / AI, Dosimetry,
+  Help…; pages can have sub-pages). Admins add, edit, move and delete pages in the browser (Markdown text, images,
+  drafts). The start page shows the intro video (admins upload or replace it there; it is stored privately and only
+  signed-in members can watch it) and the person's Computing & Data trainings.
 - **Trainings** (`/training`, a tab of its own): trainings for both RealizeLab and Computing & Data, listed per
   section. Trainings are divided into parts (text, images, and a YouTube/Vimeo link or an uploaded video file); each part can end with a quiz, and parts unlock in
   order. Completions are recorded and can expire (e.g. renew every 6 months). Admins assign trainings to people with
@@ -47,6 +49,7 @@ Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
    11. `20261217000000_chemical_access.sql` — which users may use which chemicals
    12. `20261218000000_training_sections_and_assignments.sql` — trainings belong to RealizeLab or Computing & Data;
        admins assign trainings to people
+   13. `20261219000000_guide_pages.sql` — the Computing & Data user guide, with a first outline of placeholder pages
 3. **Add the lab safety training (optional):** in a new query, paste [`supabase/seed.sql`](supabase/seed.sql) and
    **Run**. This creates the "REALIZE Lab — Safety and Usage Rules" training from the lab's Google Form quiz, as an
    **unpublished draft** (see [Reviewing the safety quiz](#reviewing-the-safety-quiz)).
@@ -97,8 +100,8 @@ Every push to the main branch then redeploys the site.
 | Role | Can do |
 | --- | --- |
 | Waiting for approval | Nothing except see that they are waiting. |
-| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to and cancel their own bookings (a booking cancelled after it started is kept, marked as cancelled); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings. |
-| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines and chemicals each user may use, assign trainings to people, book any machine for anyone, cancel or delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
+| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to and cancel their own bookings (a booking cancelled after it started is kept, marked as cancelled); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings; read the Computing & Data user guide. |
+| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines and chemicals each user may use, assign trainings to people, book any machine for anyone, cancel or delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, write the Computing & Data user guide, and approve users / change roles. |
 
 The rules are enforced inside the database (Row Level Security), not only in the web pages. Quiz answers are graded in
 the database too, so members can never download the answer key.
@@ -147,7 +150,7 @@ src/
     realizelab/machines/    machine inventory + maintenance log
     realizelab/chemicals/   chemical inventory + safety data sheets
     training/               trainings for every section: quizzes, manage/, records/
-    computing/              Computing & Data: computer cluster (placeholder)
+    computing/              Computing & Data: user guide (contents tree, pages, editor) and intro video
     admin/                  user approval and roles
 ```
 

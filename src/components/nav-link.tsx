@@ -37,7 +37,7 @@ export function NavLink({
     <Link
       href={href}
       className={cn(
-        "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        "shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
         active ? "bg-white/15 text-white" : "text-indigo-100 hover:bg-white/10 hover:text-white",
       )}
     >

@@ -7,7 +7,8 @@
 
 /* Rendered Markdown (training content, notes). */
 .markdown {
-  @apply space-y-3 text-[15px] leading-relaxed text-slate-800;
+  /* break-words: long paths and links wrap instead of widening the page on phones */
+  @apply space-y-3 break-words text-[15px] leading-relaxed text-slate-800;
 }
 .markdown h1 {
   @apply mt-6 text-xl font-semibold text-slate-900;
@@ -50,8 +51,9 @@
 .markdown pre code {
   @apply bg-transparent p-0;
 }
+/* Wide tables scroll sideways inside the text instead of widening the page on phones. */
 .markdown table {
-  @apply w-full border-collapse text-sm;
+  @apply block max-w-full overflow-x-auto border-collapse text-sm;
 }
 .markdown th,
 .markdown td {

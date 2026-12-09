@@ -60,7 +60,7 @@ export default async function HomePage() {
           <FacilityCard
             title={site.clusterName}
             description={site.clusterDescription}
-            features={["Trainings for cluster users", "Documentation & access requests (coming soon)", "Usage guidelines (coming soon)"]}
+            features={["User guide: remote desktop, data storage, software, Monte Carlo, GPU / AI…", "Intro video", "Trainings for cluster users"]}
             href={isMember ? "/computing" : null}
           />
         </section>

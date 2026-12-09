@@ -78,6 +78,20 @@ export type TrainingAssignment = {
   assigned_at: string;
 };
 
+export type GuidePage = {
+  id: string;
+  section: TrainingSection;
+  parent_id: string | null;
+  slug: string;
+  title: string;
+  content: string;
+  sort_order: number;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
 export type QuizAttempt = {
   id: string;
   user_id: string;

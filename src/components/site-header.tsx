@@ -27,7 +27,8 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
         </Link>
 
         {isMember && (
-          <nav className="flex flex-wrap items-center gap-1">
+          // Phones: its own row under the logo, swiped sideways; larger screens: next to the logo.
+          <nav className="-mx-4 order-last flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto px-4 sm:order-none sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0">
             <NavLink href="/realizelab">{site.labName}</NavLink>
             <NavLink href="/computing">{site.clusterName}</NavLink>
             <NavLink href="/training">Trainings</NavLink>
@@ -38,7 +39,7 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
         <div className="ml-auto flex items-center gap-3 text-sm">
           {profile ? (
             <>
-              <Link href="/account" className="text-indigo-100 hover:text-white" title="Your account">
+              <Link href="/account" className="max-w-[9rem] truncate text-indigo-100 hover:text-white sm:max-w-none" title="Your account">
                 {displayName(profile)}
               </Link>
               <form action={signOut}>
