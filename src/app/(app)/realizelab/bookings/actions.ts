@@ -6,7 +6,7 @@ import { addDays, labInstant, today } from "@/lib/format";
 import { dateOrNull, errorMessage, FormError, type FormState, text } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/utils";
-import { bookingPeriod, bookingSelect, type BookingRow } from "./data";
+import { bookingPeriod, bookingSelect, type BookingRow, effectiveEnd } from "./data";
 
 function timeOrNull(formData: FormData, name: string, label: string) {
   const value = text(formData, name);
@@ -72,7 +72,7 @@ export async function createBooking(_prev: FormState, formData: FormData): Promi
         .lt("starts_at", period.ends_at)
         .gt("ends_at", period.starts_at)
         .order("starts_at");
-      const clashes = (data ?? []) as BookingRow[];
+      const clashes = ((data ?? []) as BookingRow[]).filter((b) => effectiveEnd(b) > period.starts_at);
       if (clashes.length === 0) return { error: "This machine is already booked at that time." };
       return {
         error: `Already booked at that time: ${clashes.map((b) => `${displayName(b.person)} (${bookingPeriod(b.starts_at, b.ends_at)})`).join("; ")}.`,
@@ -85,26 +85,24 @@ export async function createBooking(_prev: FormState, formData: FormData): Promi
   return { success: `Booked: ${bookingPeriod(period.starts_at, period.ends_at)}.` };
 }
 
-/** Cancel a booking (members: only their own, before it starts; admins: any). */
+/**
+ * Cancel a booking (own bookings; admins: any). Before it starts it is removed;
+ * after it has started it is kept, marked as cancelled, and the machine is free from now on.
+ */
 export async function cancelBooking(bookingId: string) {
   await requireMember();
   const supabase = await createClient();
-  const { error } = await supabase.from("machine_bookings").delete().eq("id", bookingId);
-  if (error) throw new Error(error.message);
+  const { error } = await supabase.rpc("cancel_booking", { p_booking_id: bookingId });
+  // P0001: already cancelled or already over (e.g. clicked twice): nothing left to do.
+  if (error && error.code !== "P0001") throw new Error(error.message);
   revalidatePath("/", "layout");
 }
 
-/** End an ongoing booking now, so others can use the machine. */
-export async function finishBooking(bookingId: string) {
+/** Admins only (enforced by the database): remove a booking completely, e.g. one entered by mistake. */
+export async function deleteBooking(bookingId: string) {
   await requireMember();
   const supabase = await createClient();
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from("machine_bookings")
-    .update({ ends_at: now })
-    .eq("id", bookingId)
-    .lt("starts_at", now)
-    .gt("ends_at", now);
+  const { error } = await supabase.from("machine_bookings").delete().eq("id", bookingId);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }

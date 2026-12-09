@@ -3,13 +3,21 @@ import Link from "next/link";
 import { Badge, ButtonLink, Card, PageHeader, tableClass } from "@/components/ui";
 import { displayName, requireMember } from "@/lib/auth";
 import { machineStatuses, optionLabel, optionTone } from "@/lib/config";
-import { addDays, formatDay, labInstant, mondayOf, today } from "@/lib/format";
+import { addDays, formatDay, labClock, labInstant, mondayOf, today } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Machine, MachineAuthorization, Profile } from "@/lib/types";
 import { cn, isUuid, unwrap } from "@/lib/utils";
 import { BookingForm, type BookingMachineOption } from "./booking-form";
 import { BookingList } from "./booking-list";
-import { bookingPeriod, bookingSelect, bookingWithMachineSelect, type BookingRow, partOfDay, unbookableStatuses } from "./data";
+import {
+  bookingPeriod,
+  bookingSelect,
+  bookingWithMachineSelect,
+  type BookingRow,
+  cancellationText,
+  partOfDay,
+  unbookableStatuses,
+} from "./data";
 
 export const metadata: Metadata = { title: "Bookings" };
 
@@ -54,6 +62,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/realize
       .from("machine_bookings")
       .select(bookingWithMachineSelect)
       .eq("user_id", profile.id)
+      .is("cancelled_at", null)
       .gt("ends_at", nowDate.toISOString())
       .order("starts_at")
       .limit(50)
@@ -160,17 +169,29 @@ export default async function BookingsPage({ searchParams }: PageProps<"/realize
                           <div className="space-y-1">
                             {items.map((b) => {
                               const own = b.user_id === profile.id;
+                              const cancelled = b.cancelled_at !== null;
                               return (
                                 <div
                                   key={b.id}
-                                  title={[displayName(b.person), bookingPeriod(b.starts_at, b.ends_at), b.note].filter(Boolean).join(" · ")}
+                                  title={[displayName(b.person), bookingPeriod(b.starts_at, b.ends_at), b.note, cancellationText(b)]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                                   className={cn(
                                     "rounded px-1.5 py-1 text-xs leading-snug",
-                                    own ? "bg-indigo-600 text-white" : "bg-amber-100 text-amber-950",
+                                    cancelled
+                                      ? "border border-dashed border-slate-300 bg-white text-slate-500"
+                                      : own
+                                        ? "bg-indigo-600 text-white"
+                                        : "bg-amber-100 text-amber-950",
                                   )}
                                 >
                                   <div className="truncate font-medium">{own ? "You" : displayName(b.person)}</div>
-                                  <div>{partOfDay(b, dayStart, dayEnd)}</div>
+                                  <div className={cancelled ? "line-through" : undefined}>{partOfDay(b, dayStart, dayEnd)}</div>
+                                  {cancelled && b.cancelled_at && (
+                                    <div className="font-medium text-red-700">
+                                      Cancelled {labClock(b.cancelled_at).date === d ? labClock(b.cancelled_at).time : ""}
+                                    </div>
+                                  )}
                                   {b.note && <div className="truncate opacity-80">{b.note}</div>}
                                 </div>
                               );
@@ -200,6 +221,10 @@ export default async function BookingsPage({ searchParams }: PageProps<"/realize
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded-sm bg-amber-100 ring-1 ring-amber-300" /> Booked by someone else
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-slate-400 bg-white" /> Cancelled after it
+            started (kept as a record; the machine is free again)
           </span>
           <span>Times are lab time (Amsterdam).</span>
         </p>

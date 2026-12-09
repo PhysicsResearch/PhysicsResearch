@@ -38,7 +38,8 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
 
   const supabase = await createClient();
   const nowDate = new Date();
-  const [machine, logs, people, access, bookings] = await Promise.all([
+  const nowIso = nowDate.toISOString();
+  const [machine, logs, people, access, bookings, bookingHistory] = await Promise.all([
     supabase.from("machines").select("*").eq("id", id).maybeSingle().then(unwrap<Machine | null>),
     supabase
       .from("maintenance_logs")
@@ -58,9 +59,18 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
       .from("machine_bookings")
       .select(bookingSelect)
       .eq("machine_id", id)
-      .gt("ends_at", nowDate.toISOString())
+      .is("cancelled_at", null)
+      .gt("ends_at", nowIso)
       .order("starts_at")
       .limit(30)
+      .then(unwrap<BookingRow[]>),
+    supabase
+      .from("machine_bookings")
+      .select(bookingSelect)
+      .eq("machine_id", id)
+      .or(`ends_at.lte."${nowIso}",cancelled_at.not.is.null`)
+      .order("starts_at", { ascending: false })
+      .limit(20)
       .then(unwrap<BookingRow[]>),
   ]);
   if (!machine) notFound();
@@ -208,6 +218,14 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
               showPerson
               empty="No upcoming bookings: the machine is free."
             />
+            <details className="mt-4 border-t border-slate-100 pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                History: past and cancelled bookings ({bookingHistory.length === 20 ? "last 20" : bookingHistory.length})
+              </summary>
+              <div className="mt-1">
+                <BookingList rows={bookingHistory} me={profile} now={nowDate.getTime()} showPerson empty="No past bookings yet." />
+              </div>
+            </details>
           </div>
           <div className="lg:col-span-2 lg:border-l lg:border-slate-100 lg:pl-6">
             <h3 className="mb-2 text-sm font-medium text-slate-700">Book this machine</h3>

@@ -42,7 +42,7 @@ export type MachineAuthorization = {
   granted_at: string;
 };
 
-/** A machine blocked by someone from starts_at until ends_at (exclusive). */
+/** A machine blocked by someone from starts_at until ends_at (exclusive), or until cancelled_at. */
 export type MachineBooking = {
   id: string;
   machine_id: string;
@@ -52,6 +52,9 @@ export type MachineBooking = {
   note: string | null;
   created_by: string | null;
   created_at: string;
+  /** Set when cancelled after it had started (the booking is kept as a record). */
+  cancelled_at: string | null;
+  cancelled_by: string | null;
 };
 
 export type QuizAttempt = {

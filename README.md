@@ -35,6 +35,7 @@ Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
    7. `20261213000000_machine_access.sql` — which users may use which machines
    8. `20261214000000_chemical_work_records.sql` — who worked with which chemical, when, with notes
    9. `20261215000000_machine_bookings.sql` — machine bookings (week calendar; no double bookings)
+   10. `20261216000000_booking_cancellation.sql` — bookings cancelled after they started are kept, marked as cancelled
 3. **Add the lab safety training (optional):** in a new query, paste [`supabase/seed.sql`](supabase/seed.sql) and
    **Run**. This creates the "REALIZE Lab — Safety and Usage Rules" training from the lab's Google Form quiz, as an
    **unpublished draft** (see [Reviewing the safety quiz](#reviewing-the-safety-quiz)).
@@ -82,8 +83,8 @@ Every push to the main branch then redeploys the site.
 | Role | Can do |
 | --- | --- |
 | Waiting for approval | Nothing except see that they are waiting. |
-| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to (and cancel their own bookings before they start); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings. |
-| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines each user may use, book any machine for anyone and delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
+| Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to and cancel their own bookings (a booking cancelled after it started is kept, marked as cancelled); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings. |
+| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines each user may use, book any machine for anyone, cancel or delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
 
 The rules are enforced inside the database (Row Level Security), not only in the web pages. Quiz answers are graded in
 the database too, so members can never download the answer key.

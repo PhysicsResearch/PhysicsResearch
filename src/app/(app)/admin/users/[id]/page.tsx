@@ -22,6 +22,8 @@ import type {
 import { isUuid, unwrap } from "@/lib/utils";
 import { revokeMachineAccess } from "../../access-actions";
 import { type AccessOption, GrantAccessForm } from "../../grant-access-form";
+import { BookingList } from "../../../realizelab/bookings/booking-list";
+import { bookingWithMachineSelect, type BookingRow } from "../../../realizelab/bookings/data";
 import { HazardBadges } from "../../../realizelab/chemicals/hazard-badges";
 import { withdrawalSelect, type WithdrawalRow } from "../../../realizelab/usage/data";
 import { UsageTable } from "../../../realizelab/usage/usage-table";
@@ -45,12 +47,12 @@ type AttemptRow = Pick<QuizAttempt, "id" | "score" | "passed" | "created_at"> & 
 };
 
 export default async function UserPage({ params }: PageProps<"/admin/users/[id]">) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const { id } = await params;
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork] = await Promise.all([
+  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork, bookings] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).maybeSingle().then(unwrap<Profile | null>),
     supabase
       .from("machines")
@@ -95,6 +97,13 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       .eq("user_id", id)
       .order("started_on", { ascending: false })
       .then(unwrap<WorkRow[]>),
+    supabase
+      .from("machine_bookings")
+      .select(bookingWithMachineSelect)
+      .eq("user_id", id)
+      .order("starts_at", { ascending: false })
+      .limit(30)
+      .then(unwrap<BookingRow[]>),
   ]);
   if (!person) notFound();
 
@@ -288,6 +297,23 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
             </table>
           </div>
         )}
+      </Card>
+
+      <Card
+        title={`Machine bookings (${bookings.length === 30 ? "last 30" : bookings.length})`}
+        actions={
+          <Link href="/realizelab/bookings" className="text-sm text-indigo-600 hover:underline">
+            Week view
+          </Link>
+        }
+      >
+        <BookingList
+          rows={bookings}
+          me={me}
+          now={new Date().getTime()}
+          showMachine
+          empty={`${displayName(person)} has not booked any machine yet.`}
+        />
       </Card>
 
       <Card
