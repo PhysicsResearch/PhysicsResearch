@@ -3,26 +3,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/form-controls";
 import { Badge, ButtonLink, Card, PageHeader, ProgressBar } from "@/components/ui";
-import { requireMember } from "@/lib/auth";
+import { displayName, requireMember } from "@/lib/auth";
+import { trainingSectionLabel } from "@/lib/config";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { moduleStateLabel, moduleStateTone, moduleStatus, sortParts } from "@/lib/training";
 import type { TrainingCompletion, TrainingModule, TrainingPart, TrainingProgress } from "@/lib/types";
 import { cn, isUuid, unwrap } from "@/lib/utils";
 import { restartModule } from "../actions";
+import { assignmentSelect, type MyAssignment } from "../data";
 
 export const metadata: Metadata = { title: "Training" };
 
 type PartRow = TrainingPart & { quiz_questions: { count: number }[] };
 
-export default async function ModulePage({ params, searchParams }: PageProps<"/realizelab/training/[moduleId]">) {
+export default async function ModulePage({ params, searchParams }: PageProps<"/training/[moduleId]">) {
   const profile = await requireMember();
   const { moduleId } = await params;
   const { completed: justCompleted } = await searchParams;
   if (!isUuid(moduleId)) notFound();
 
   const supabase = await createClient();
-  const [module, rawParts, progress, completions] = await Promise.all([
+  const [module, rawParts, progress, completions, assignment] = await Promise.all([
     supabase.from("training_modules").select("*").eq("id", moduleId).maybeSingle().then(unwrap<TrainingModule | null>),
     supabase
       .from("training_parts")
@@ -37,6 +39,13 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/r
       .eq("module_id", moduleId)
       .order("completed_at", { ascending: false })
       .then(unwrap<TrainingCompletion[]>),
+    supabase
+      .from("training_assignments")
+      .select(assignmentSelect)
+      .eq("user_id", profile.id)
+      .eq("module_id", moduleId)
+      .maybeSingle()
+      .then(unwrap<MyAssignment | null>),
   ]);
   if (!module) notFound();
 
@@ -49,23 +58,32 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/r
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
-        back={{ href: "/realizelab/training", label: "Training" }}
+        back={{ href: `/training#${module.section}`, label: `Trainings · ${trainingSectionLabel(module.section)}` }}
         title={module.title}
         badge={
           <>
             {!module.is_published && <Badge tone="amber">Draft (only admins can see it)</Badge>}
+            {assignment && status.state !== "completed" && <Badge tone="amber">Assigned to you</Badge>}
             <Badge tone={moduleStateTone[status.state]}>{moduleStateLabel[status.state]}</Badge>
           </>
         }
         description={module.description}
         actions={
           profile.role === "admin" && (
-            <ButtonLink href={`/realizelab/training/manage/${module.id}`} variant="secondary">
+            <ButtonLink href={`/training/manage/${module.id}`} variant="secondary">
               Edit training
             </ButtonLink>
           )
         }
       />
+
+      {assignment && status.state !== "completed" && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+          This training was assigned to you{assignment.assigner && ` by ${displayName(assignment.assigner)}`} on{" "}
+          {formatDate(assignment.assigned_at)}
+          {assignment.note && <>: “{assignment.note}”</>}.
+        </p>
+      )}
 
       {justCompleted && status.state === "completed" && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900">
@@ -93,7 +111,7 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/r
             )}
           </div>
           {nextPart ? (
-            <ButtonLink href={`/realizelab/training/${module.id}/${nextPart.id}`}>
+            <ButtonLink href={`/training/${module.id}/${nextPart.id}`}>
               {status.done === 0 ? "Start training" : "Continue"} →
             </ButtonLink>
           ) : (
@@ -146,7 +164,7 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/r
                 <div className="flex items-center gap-4 rounded-lg border border-slate-200 bg-white/60 px-4 py-3">{body}</div>
               ) : (
                 <Link
-                  href={`/realizelab/training/${module.id}/${part.id}`}
+                  href={`/training/${module.id}/${part.id}`}
                   className="flex items-center gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm transition hover:border-indigo-300"
                 >
                   {body}

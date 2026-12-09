@@ -1,23 +1,26 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { type ReactNode, useActionState, useRef, useState } from "react";
 import { FileUpload } from "@/components/file-upload";
 import { FormMessage, SubmitButton, useFormSubmit } from "@/components/form-controls";
 import { buttonClass, Field, inputClass } from "@/components/ui";
+import { trainingSections } from "@/lib/config";
 import type { FormState } from "@/lib/forms";
+import { mediaRef } from "@/lib/media-ref";
 import type { TrainingModule, TrainingPart } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { createModule, createPart, saveQuestion, updateModule, updatePart } from "./actions";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-/** One text field + button, used to create a module or a part. */
-function QuickCreateForm({ action, placeholder, label }: { action: Action; placeholder: string; label: string }) {
+/** One text field + button, used to create a module or a part. `children` go before the text field. */
+function QuickCreateForm({ action, placeholder, label, children }: { action: Action; placeholder: string; label: string; children?: ReactNode }) {
   const [state, dispatch, pending] = useActionState(action, undefined);
   const onSubmit = useFormSubmit(dispatch);
   return (
     <form onSubmit={onSubmit} className="space-y-2">
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {children}
         <input name="title" required placeholder={placeholder} className={inputClass} aria-label={placeholder} />
         <SubmitButton pending={pending} pendingText="Creating…" className="shrink-0">
           {label}
@@ -29,7 +32,23 @@ function QuickCreateForm({ action, placeholder, label }: { action: Action; place
 }
 
 export function CreateModuleForm() {
-  return <QuickCreateForm action={createModule} placeholder="Title of the new training" label="Create training" />;
+  return (
+    <QuickCreateForm action={createModule} placeholder="Title of the new training" label="Create training">
+      <SectionSelect id="new-section" className="sm:w-auto sm:shrink-0" />
+    </QuickCreateForm>
+  );
+}
+
+function SectionSelect({ id, defaultValue = "realizelab", className }: { id: string; defaultValue?: string; className?: string }) {
+  return (
+    <select id={id} name="section" defaultValue={defaultValue} aria-label="Section" className={cn(inputClass, className)}>
+      {trainingSections.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export function CreatePartForm({ moduleId }: { moduleId: string }) {
@@ -43,6 +62,9 @@ export function ModuleSettingsForm({ module }: { module: TrainingModule }) {
     <form onSubmit={onSubmit} className="space-y-4">
       <Field label="Title" htmlFor="title" required>
         <input id="title" name="title" required defaultValue={module.title} className={inputClass} />
+      </Field>
+      <Field label="Section" htmlFor="section" hint="Where the training is listed on the Trainings page.">
+        <SectionSelect id="section" defaultValue={module.section} />
       </Field>
       <Field label="Description" htmlFor="description" hint="Shown on the training list and at the top of the training.">
         <textarea id="description" name="description" rows={3} defaultValue={module.description} className={inputClass} />
@@ -77,6 +99,7 @@ export function PartForm({ part }: { part: TrainingPart }) {
   const [state, dispatch, pending] = useActionState(updatePart.bind(null, part.id), undefined);
   const onSubmit = useFormSubmit(dispatch);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
 
   function insertImage(path: string | null) {
     const textarea = contentRef.current;
@@ -85,6 +108,10 @@ export function PartForm({ part }: { part: TrainingPart }) {
     const position = textarea.selectionStart ?? textarea.value.length;
     textarea.value = textarea.value.slice(0, position) + snippet + textarea.value.slice(position);
     textarea.focus();
+  }
+
+  function setVideo(path: string | null) {
+    if (path && videoRef.current) videoRef.current.value = mediaRef(path);
   }
 
   return (
@@ -106,10 +133,25 @@ export function PartForm({ part }: { part: TrainingPart }) {
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Insert image" hint="Uploads the image and adds it to the content.">
-          <ImageInserter onInserted={insertImage} folder={`parts/${part.id}`} />
+          <MediaInserter onInserted={insertImage} folder={`parts/${part.id}`} accept="image/*" />
         </Field>
-        <Field label="Video link (optional)" htmlFor="video_url" hint="YouTube and Vimeo links are embedded.">
-          <input id="video_url" name="video_url" type="text" inputMode="url" placeholder="https://" defaultValue={part.video_url ?? ""} className={inputClass} />
+        <Field
+          label="Video (optional)"
+          htmlFor="video_url"
+          hint="A YouTube or Vimeo link (embedded), or upload a video file (MP4, at most 50 MB): it is stored privately, fills in this field as media:…, and only signed-in members can watch it. Then save the part."
+        >
+          <div className="space-y-2">
+            <input
+              id="video_url"
+              ref={videoRef}
+              name="video_url"
+              type="text"
+              placeholder="https://… or upload below"
+              defaultValue={part.video_url ?? ""}
+              className={inputClass}
+            />
+            <MediaInserter onInserted={setVideo} folder={`parts/${part.id}`} accept="video/mp4,video/webm,video/quicktime" />
+          </div>
         </Field>
       </div>
       <FormMessage state={state} />
@@ -120,8 +162,8 @@ export function PartForm({ part }: { part: TrainingPart }) {
   );
 }
 
-/** Upload button whose only job is to hand the uploaded path to the content editor. */
-function ImageInserter({ onInserted, folder }: { onInserted: (path: string | null) => void; folder: string }) {
+/** Upload button whose only job is to hand the uploaded path to the form (content editor or video field). */
+function MediaInserter({ onInserted, folder, accept }: { onInserted: (path: string | null) => void; folder: string; accept: string }) {
   const [key, setKey] = useState(0);
   return (
     <FileUpload
@@ -129,7 +171,7 @@ function ImageInserter({ onInserted, folder }: { onInserted: (path: string | nul
       bucket="training-media"
       name="_ignored_image"
       folder={folder}
-      accept="image/*"
+      accept={accept}
       onUploaded={(path) => {
         onInserted(path);
         setKey((k) => k + 1);

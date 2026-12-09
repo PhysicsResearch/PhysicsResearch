@@ -4,18 +4,19 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/form-controls";
 import { Markdown } from "@/components/markdown";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { VideoPlayer } from "@/components/video-player";
 import { requireMember } from "@/lib/auth";
-import { MEDIA_BUCKET, resolveMediaLinks, signedUrls } from "@/lib/media";
+import { MEDIA_BUCKET, resolveMediaLinks, signedUrls, videoSource } from "@/lib/media";
 import { createClient } from "@/lib/supabase/server";
 import { sortParts } from "@/lib/training";
 import type { QuizQuestion, TrainingModule, TrainingPart, TrainingProgress } from "@/lib/types";
-import { isUuid, unwrap, videoEmbedUrl } from "@/lib/utils";
+import { isUuid, unwrap } from "@/lib/utils";
 import { completePart } from "../../actions";
 import { Quiz } from "./quiz";
 
 export const metadata: Metadata = { title: "Training" };
 
-export default async function PartPage({ params }: PageProps<"/realizelab/training/[moduleId]/[partId]">) {
+export default async function PartPage({ params }: PageProps<"/training/[moduleId]/[partId]">) {
   const profile = await requireMember();
   const { moduleId, partId } = await params;
   if (!isUuid(moduleId) || !isUuid(partId)) notFound();
@@ -39,7 +40,7 @@ export default async function PartPage({ params }: PageProps<"/realizelab/traini
   if (!module || index === -1) notFound();
   const part = parts[index];
 
-  const moduleHref = `/realizelab/training/${moduleId}`;
+  const moduleHref = `/training/${moduleId}`;
   const doneIds = new Set(progress.map((p) => p.part_id));
   const myProgress = progress.find((p) => p.part_id === partId);
   const firstMissing = parts.slice(0, index).find((p) => !doneIds.has(p.id));
@@ -61,11 +62,11 @@ export default async function PartPage({ params }: PageProps<"/realizelab/traini
     );
   }
 
-  const [content, imageUrls] = await Promise.all([
+  const [content, imageUrls, video] = await Promise.all([
     resolveMediaLinks(supabase, part.content),
     signedUrls(supabase, MEDIA_BUCKET, questions.map((q) => q.image_path)),
+    videoSource(supabase, part.video_url),
   ]);
-  const embed = videoEmbedUrl(part.video_url);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -85,24 +86,15 @@ export default async function PartPage({ params }: PageProps<"/realizelab/traini
       {(content.trim() || part.video_url) && (
         <Card>
           {content.trim() && <Markdown>{content}</Markdown>}
-          {part.video_url &&
-            (embed ? (
-              <div className="mt-4 aspect-video overflow-hidden rounded-md border border-slate-200">
-                <iframe
-                  src={embed}
-                  title={`Video: ${part.title}`}
-                  className="h-full w-full"
-                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <p className="mt-4 text-sm">
-                <a href={part.video_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
-                  Watch the video ↗
-                </a>
-              </p>
-            ))}
+          {part.video_url && (
+            <div className="mt-4">
+              {video ? (
+                <VideoPlayer source={video} title={`Video: ${part.title}`} />
+              ) : (
+                <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">The video for this part has not been uploaded yet.</p>
+              )}
+            </div>
+          )}
         </Card>
       )}
 

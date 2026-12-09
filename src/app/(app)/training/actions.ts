@@ -13,9 +13,9 @@ export async function completePart(moduleId: string, partId: string, nextPartId:
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("complete_part", { p_part_id: partId });
   if (error) throw new Error(error.message);
-  revalidatePath("/realizelab", "layout");
-  if (nextPartId) redirect(`/realizelab/training/${moduleId}/${nextPartId}`);
-  redirect(`/realizelab/training/${moduleId}${data?.module_completed ? "?completed=1" : ""}`);
+  revalidatePath("/", "layout");
+  if (nextPartId) redirect(`/training/${moduleId}/${nextPartId}`);
+  redirect(`/training/${moduleId}${data?.module_completed ? "?completed=1" : ""}`);
 }
 
 /** Send quiz answers to the database, which grades them. */
@@ -34,7 +34,7 @@ export async function submitQuizAnswers(
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("submit_quiz", { p_part_id: partId, p_answers: clean });
   if (error) return { error: error.message };
-  revalidatePath("/realizelab", "layout");
+  revalidatePath("/", "layout");
   return { result: data as QuizResult };
 }
 
@@ -44,6 +44,6 @@ export async function restartModule(moduleId: string, firstPartId: string | null
   const supabase = await createClient();
   const { error } = await supabase.rpc("restart_module", { p_module_id: moduleId });
   if (error) throw new Error(error.message);
-  revalidatePath("/realizelab", "layout");
-  redirect(firstPartId ? `/realizelab/training/${moduleId}/${firstPartId}` : `/realizelab/training/${moduleId}`);
+  revalidatePath("/", "layout");
+  redirect(firstPartId ? `/training/${moduleId}/${firstPartId}` : `/training/${moduleId}`);
 }

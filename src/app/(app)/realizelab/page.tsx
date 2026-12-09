@@ -2,26 +2,17 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Badge, Card, PageHeader, ProgressBar } from "@/components/ui";
+import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { chemicalStatuses, machineStatuses, nonStockChemicalStatuses, optionLabel, optionTone, site, warnDays } from "@/lib/config";
 import { daysUntil, formatDate, relativeDays, today } from "@/lib/format";
 import { nextMaintenanceDue } from "@/lib/lab";
 import { openSectionCookie } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/server";
-import { moduleStateLabel, moduleStateTone, moduleStatus } from "@/lib/training";
-import type {
-  Chemical,
-  Filament,
-  MachineBooking,
-  MaintenanceLog,
-  Machine,
-  TrainingCompletion,
-  TrainingModule,
-  TrainingPart,
-  TrainingProgress,
-} from "@/lib/types";
+import type { Chemical, Filament, MachineBooking, MaintenanceLog, Machine } from "@/lib/types";
 import { unwrap } from "@/lib/utils";
+import { loadMyTrainings } from "../training/data";
+import { TrainingStatusCard } from "../training/training-status-card";
 import { bookingPeriod, unbookableStatuses } from "./bookings/data";
 import { HazardBadges } from "./chemicals/hazard-badges";
 import { formatWeight, totalWeight } from "./filaments/stock";
@@ -50,14 +41,11 @@ export default async function RealizeLabOverview() {
 
   const isAdmin = profile.role === "admin";
   const nowIso = new Date().toISOString();
-  const [machines, chemicals, filaments, modules, parts, progress, completions, myMachineRows, myChemicalRows, myBookings] = await Promise.all([
+  const [machines, chemicals, filaments, trainings, myMachineRows, myChemicalRows, myBookings] = await Promise.all([
     supabase.from("machines").select("id, name, status, maintenance_logs(performed_on, next_due, created_at)").order("name").then(unwrap<MachineRow[]>),
     supabase.from("chemicals").select("id, name, status, expires_on, sds_path, sds_url, intended_use").order("name").then(unwrap<Chemical[]>),
     supabase.from("filaments").select("status, quantity, spool_weight_g").then(unwrap<FilamentRow[]>),
-    supabase.from("training_modules").select("*").eq("is_published", true).order("sort_order").order("title").then(unwrap<TrainingModule[]>),
-    supabase.from("training_parts").select("id, module_id").then(unwrap<TrainingPart[]>),
-    supabase.from("training_progress").select("part_id").eq("user_id", profile.id).then(unwrap<TrainingProgress[]>),
-    supabase.from("training_completions").select("module_id, completed_at").eq("user_id", profile.id).then(unwrap<TrainingCompletion[]>),
+    loadMyTrainings(supabase, profile.id, { publishedOnly: true }),
     supabase
       .from("machine_authorizations")
       .select("id, machine:machines(id, name, category, status, required_module_id)")
@@ -86,8 +74,8 @@ export default async function RealizeLabOverview() {
     .sort((a, b) => a.name.localeCompare(b.name));
   const nextBooking = (machineId: string) => myBookings.find((b) => b.machine_id === machineId);
   const trainingMissing = (moduleId: string | null) => {
-    const m = moduleId ? modules.find((x) => x.id === moduleId) : undefined;
-    return m ? moduleStatus(m, parts, progress, completions).state !== "completed" : false;
+    const m = moduleId ? trainings.modules.find((x) => x.id === moduleId) : undefined;
+    return m ? trainings.statusOf(m).state !== "completed" : false;
   };
   const todayStr = today();
   const cookieStore = await cookies();
@@ -113,8 +101,6 @@ export default async function RealizeLabOverview() {
   const filamentOrdered = filaments.filter((f) => f.status === "ordered");
   const filamentGrams = filamentInStock.reduce((sum, f) => sum + (totalWeight(f) ?? 0), 0);
   const spoolsOnOrder = spoolCount(filamentOrdered);
-
-  const trainings = modules.map((m) => ({ module: m, status: moduleStatus(m, parts, progress, completions) }));
 
   return (
     <div className="space-y-6">
@@ -270,32 +256,7 @@ export default async function RealizeLabOverview() {
           )}
         </Card>
 
-        <Card title="Your training" actions={<Link href="/realizelab/training" className="text-sm text-indigo-600 hover:underline">Open</Link>}>
-          {trainings.length === 0 ? (
-            <p className="text-sm text-slate-500">No trainings published yet.</p>
-          ) : (
-            <ul className="space-y-3">
-              {trainings.map(({ module, status }) => (
-                <li key={module.id}>
-                  <div className="flex items-start justify-between gap-2">
-                    <Link href={`/realizelab/training/${module.id}`} className="text-sm font-medium text-slate-800 hover:text-indigo-700">
-                      {module.title}
-                    </Link>
-                    <Badge tone={moduleStateTone[status.state]}>{moduleStateLabel[status.state]}</Badge>
-                  </div>
-                  {status.state === "in_progress" && (
-                    <div className="mt-1.5">
-                      <ProgressBar value={status.done} total={status.total} />
-                    </div>
-                  )}
-                  {status.state === "completed" && status.validUntil && (
-                    <p className="mt-0.5 text-xs text-slate-500">Valid until {formatDate(status.validUntil)}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <TrainingStatusCard section="realizelab" trainings={trainings} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

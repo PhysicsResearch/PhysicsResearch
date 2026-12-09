@@ -13,10 +13,15 @@ approved account.
     booked what, and the database refuses overlapping bookings.
   - **Chemicals**: inventory with CAS number, supplier and product links, GHS hazards, storage, expiry dates, and
     uploaded safety data sheets (PDF) or links to them.
-  - **Training**: trainings divided into parts (text, images, video). Each part can end with a quiz; parts unlock in
-    order. Completions are recorded and can expire (e.g. renew every 6 months). Admins see a records overview and can
-    sign people off for in-person training.
-- **Computing & Data** (`/computing`): the computer cluster; placeholder page for now.
+- **Computing & Data** (`/computing`): the computer cluster. For now: the intro video (admins upload or replace it on
+  the page; it is stored privately and only signed-in members can watch it) and the person's Computing & Data
+  trainings.
+- **Trainings** (`/training`, a tab of its own): trainings for both RealizeLab and Computing & Data, listed per
+  section. Trainings are divided into parts (text, images, and a YouTube/Vimeo link or an uploaded video file); each part can end with a quiz, and parts unlock in
+  order. Completions are recorded and can expire (e.g. renew every 6 months). Admins assign trainings to people with
+  the same checklist as machines and chemicals; assigned trainings appear at the top of the person's Trainings page
+  until they are completed (and again when they expire). Admins see a records overview and can sign people off for
+  in-person training.
 
 Built with [Next.js](https://nextjs.org) 16, [Supabase](https://supabase.com) (database, login, file storage) and
 Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
@@ -40,12 +45,17 @@ Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
    9. `20261215000000_machine_bookings.sql` — machine bookings (week calendar; no double bookings)
    10. `20261216000000_booking_cancellation.sql` — bookings cancelled after they started are kept, marked as cancelled
    11. `20261217000000_chemical_access.sql` — which users may use which chemicals
+   12. `20261218000000_training_sections_and_assignments.sql` — trainings belong to RealizeLab or Computing & Data;
+       admins assign trainings to people
 3. **Add the lab safety training (optional):** in a new query, paste [`supabase/seed.sql`](supabase/seed.sql) and
    **Run**. This creates the "REALIZE Lab — Safety and Usage Rules" training from the lab's Google Form quiz, as an
    **unpublished draft** (see [Reviewing the safety quiz](#reviewing-the-safety-quiz)).
    Then do the same with [`supabase/data/2026-12-07_initial_inventory.sql`](supabase/data/2026-12-07_initial_inventory.sql),
-   which fills in the lab's printers and equipment, chemicals and the filament orders. Both files are safe to run
-   twice: rows that already exist (same name) are skipped.
+   which fills in the lab's printers and equipment, chemicals and the filament orders, and
+   [`supabase/data/2026-12-09_research_data_training.sql`](supabase/data/2026-12-09_research_data_training.sql)
+   (run it after migration 12), which creates the "Research data and computing" training (intro video + 10-question
+   quiz, unpublished). Upload the intro video on the Computing & Data page, check the training, then publish it. All
+   these files are safe to run twice: rows that already exist (same name) are skipped.
 4. **Login settings:** open **Authentication → URL Configuration**:
    - *Site URL*: `http://localhost:3000` for now (change it to your Vercel address later).
    - *Redirect URLs*: add `http://localhost:3000/**` (and later `https://<your-site>.vercel.app/**`).
@@ -88,7 +98,7 @@ Every push to the main branch then redeploys the site.
 | --- | --- |
 | Waiting for approval | Nothing except see that they are waiting. |
 | Member | View machines, chemicals, safety data sheets and filament stock; register material taken out of stock (amount, date, purpose, project, material left); book the machines they have been given access to and cancel their own bookings (a booking cancelled after it started is kept, marked as cancelled); record when they worked with a chemical; add maintenance entries and report a machine out of service; take trainings. |
-| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines and chemicals each user may use, book any machine for anyone, cancel or delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
+| Admin | Everything a member can, plus add/edit/delete machines, chemicals and filaments, mark orders as received, choose which machines and chemicals each user may use, assign trainings to people, book any machine for anyone, cancel or delete any booking, see each user's test results, create and edit trainings, view training records, sign people off, and approve users / change roles. |
 
 The rules are enforced inside the database (Row Level Security), not only in the web pages. Quiz answers are graded in
 the database too, so members can never download the answer key.
@@ -101,7 +111,7 @@ Pass mark is 100% and the training must be renewed every 6 months.
 
 Google Forms does not publish its answer key, so **the correct answers in the seed are a draft**. Before publishing:
 
-1. Sign in as admin → **RealizeLab → Training → Manage trainings → REALIZE Lab — Safety and Usage Rules**.
+1. Sign in as admin → **Trainings → Manage trainings → REALIZE Lab — Safety and Usage Rules**.
 2. Open each part, check the text and every question's correct options (and adjust the wording if needed — the option
    texts were lightly edited from the form). Upload the images from the form with the question image field.
 3. Tick **Published** in the training settings and save. The site refuses to publish a training that has a question
@@ -136,7 +146,7 @@ src/
   app/(app)/                pages that need an approved account
     realizelab/machines/    machine inventory + maintenance log
     realizelab/chemicals/   chemical inventory + safety data sheets
-    realizelab/training/    trainings, quizzes, manage/, records/
+    training/               trainings for every section: quizzes, manage/, records/
     computing/              Computing & Data: computer cluster (placeholder)
     admin/                  user approval and roles
 ```

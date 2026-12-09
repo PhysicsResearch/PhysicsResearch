@@ -4,15 +4,21 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { FormMessage, SubmitButton, useFormSubmit } from "@/components/form-controls";
 import { inputClass } from "@/components/ui";
 import type { FormState } from "@/lib/forms";
-import { grantChemicalAccess, grantMachineAccess } from "./access-actions";
+import { assignTraining, grantChemicalAccess, grantMachineAccess } from "./access-actions";
 
 /** One thing to tick. `hint` is shown as a small warning under it (e.g. "required training not done"). */
 export type AccessOption = { value: string; label: string; group?: string; hint?: string };
 
-type AccessField = "user_id" | "machine_id" | "chemical_id";
+type AccessField = "user_id" | "machine_id" | "chemical_id" | "module_id";
+
+const kinds = {
+  machine: { action: grantMachineAccess, verb: "Give access", to: "Give access to", noteExample: "“after practical intro”" },
+  chemical: { action: grantChemicalAccess, verb: "Give access", to: "Give access to", noteExample: "“only in the fume hood”" },
+  training: { action: assignTraining, verb: "Assign", to: "Assign", noteExample: "“complete before 1 February”" },
+};
 
 /**
- * Checklist to give access to machines or chemicals in one go: on a user's page you tick machines/chemicals,
+ * Checklist to give access to machines or chemicals, or to assign trainings, in one go: on a user's page you tick machines/chemicals,
  * on a machine's or chemical's page you tick people. `fixed` is the side that is already known
  * (e.g. { name: "user_id", value: "…" }); the ticked boxes are sent as `selectName`.
  */
@@ -23,14 +29,15 @@ export function GrantAccessForm({
   options,
   noun,
 }: {
-  kind?: "machine" | "chemical";
+  kind?: keyof typeof kinds;
   fixed: { name: AccessField; value: string };
   selectName: AccessField;
   options: AccessOption[];
   /** What the boxes are, e.g. { one: "machine", many: "machines" }. */
   noun: { one: string; many: string };
 }) {
-  const [state, dispatch, pending] = useActionState(kind === "chemical" ? grantChemicalAccess : grantMachineAccess, undefined);
+  const { action, verb, to, noteExample } = kinds[kind];
+  const [state, dispatch, pending] = useActionState(action, undefined);
   const onSubmit = useFormSubmit(dispatch);
   const formRef = useRef<HTMLFormElement>(null);
   const [filter, setFilter] = useState("");
@@ -150,11 +157,13 @@ export function GrantAccessForm({
       <div className="flex flex-wrap gap-2">
         <input
           name="note"
-          placeholder={`Note for all ticked (optional), e.g. ${kind === "chemical" ? "“only in the fume hood”" : "“after practical intro”"}`}
+          placeholder={`Note for all ticked (optional), e.g. ${noteExample}`}
           className={`${inputClass} w-auto min-w-56 flex-1`}
         />
         <SubmitButton pending={pending} pendingText="Saving…" disabled={count === 0}>
-          {count === 0 ? "Give access" : `Give access to ${count} ${count === 1 ? noun.one : noun.many}`}
+          {count === 0
+            ? verb
+            : `${kind === "training" && selectName === "user_id" ? "Assign to" : to} ${count} ${count === 1 ? noun.one : noun.many}`}
         </SubmitButton>
       </div>
       <FormMessage state={state} />

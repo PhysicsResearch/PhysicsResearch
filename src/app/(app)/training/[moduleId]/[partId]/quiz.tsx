@@ -106,7 +106,8 @@ export function Quiz({
           </p>
           <p className="text-sm">
             You scored {result.score}% ({result.correct} of {result.total} correct). The pass mark is {result.pass_score}%.
-            {!result.passed && " The questions marked below were not answered correctly. Read the text again and retry."}
+            {!result.passed &&
+              " The questions marked below were not answered correctly. Go over the material again and retry: you can try as often as you need."}
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             {result.passed ? (

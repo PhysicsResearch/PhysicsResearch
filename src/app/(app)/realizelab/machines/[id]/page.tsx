@@ -137,7 +137,7 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
         >
           <span>
             <strong>Required training:</strong>{" "}
-            <Link href={`/realizelab/training/${training.module.id}`} className="text-indigo-700 hover:underline">
+            <Link href={`/training/${training.module.id}`} className="text-indigo-700 hover:underline">
               {training.module.title}
             </Link>
           </span>

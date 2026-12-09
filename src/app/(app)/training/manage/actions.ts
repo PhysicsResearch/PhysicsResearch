@@ -3,25 +3,35 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { type TrainingSection, trainingSections } from "@/lib/config";
 import { checkbox, errorMessage, FormError, type FormState, numberOrNull, requiredText, text, urlOrNull } from "@/lib/forms";
 import { MEDIA_BUCKET } from "@/lib/media";
+import { mediaRefPath } from "@/lib/media-ref";
 import { createClient } from "@/lib/supabase/server";
 import { sortParts } from "@/lib/training";
 import { isUuid } from "@/lib/utils";
 
-const MANAGE = "/realizelab/training/manage";
+const MANAGE = "/training/manage";
+
+/** The section a training is listed under (RealizeLab or Computing & Data). */
+function sectionField(formData: FormData): TrainingSection {
+  const section = trainingSections.find((s) => s.value === formData.get("section"));
+  if (!section) throw new FormError("Choose where the training belongs.");
+  return section.value;
+}
 
 function refresh() {
-  revalidatePath("/realizelab", "layout");
+  revalidatePath("/", "layout");
 }
 
 // --- modules -----------------------------------------------------------------
 
 export async function createModule(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  let title;
+  let title, section;
   try {
     title = requiredText(formData, "title", "Title");
+    section = sectionField(formData);
   } catch (error) {
     return { error: errorMessage(error) };
   }
@@ -29,7 +39,7 @@ export async function createModule(_prev: FormState, formData: FormData): Promis
   const { data: last } = await supabase.from("training_modules").select("sort_order").order("sort_order", { ascending: false }).limit(1);
   const { data, error } = await supabase
     .from("training_modules")
-    .insert({ title, sort_order: (last?.[0]?.sort_order ?? 0) + 1 })
+    .insert({ title, section, sort_order: (last?.[0]?.sort_order ?? 0) + 1 })
     .select("id")
     .single();
   if (error) return { error: error.message };
@@ -48,6 +58,7 @@ export async function updateModule(moduleId: string, _prev: FormState, formData:
     if (validMonths !== null && (!Number.isInteger(validMonths) || validMonths < 1)) throw new FormError("Renewal period must be a whole number of months.");
     values = {
       title: requiredText(formData, "title", "Title"),
+      section: sectionField(formData),
       description: text(formData, "description") ?? "",
       pass_score: passScore,
       valid_months: validMonths,
@@ -122,6 +133,16 @@ export async function createPart(moduleId: string, _prev: FormState, formData: F
   redirect(`${MANAGE}/${moduleId}/${data.id}`);
 }
 
+/** A part's video: a web link, or `media:<path>` for a video file uploaded to the training-media bucket. */
+function videoField(formData: FormData) {
+  const value = text(formData, "video_url");
+  if (value?.startsWith("media:")) {
+    if (!mediaRefPath(value)) throw new FormError("The uploaded video reference is not valid; upload the video again.");
+    return value.trim();
+  }
+  return urlOrNull(formData, "video_url", "Video link");
+}
+
 export async function updatePart(partId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   let values;
@@ -129,7 +150,7 @@ export async function updatePart(partId: string, _prev: FormState, formData: For
     values = {
       title: requiredText(formData, "title", "Title"),
       content: text(formData, "content") ?? "",
-      video_url: urlOrNull(formData, "video_url", "Video link"),
+      video_url: videoField(formData),
     };
   } catch (error) {
     return { error: errorMessage(error) };

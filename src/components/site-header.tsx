@@ -30,6 +30,7 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
           <nav className="flex flex-wrap items-center gap-1">
             <NavLink href="/realizelab">{site.labName}</NavLink>
             <NavLink href="/computing">{site.clusterName}</NavLink>
+            <NavLink href="/training">Trainings</NavLink>
             {profile.role === "admin" && <NavLink href="/admin">Admin</NavLink>}
           </nav>
         )}

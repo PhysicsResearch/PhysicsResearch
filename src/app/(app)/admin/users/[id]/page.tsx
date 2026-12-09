@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/form-controls";
 import { Badge, Card, PageHeader, tableClass } from "@/components/ui";
 import { displayName, requireAdmin } from "@/lib/auth";
+import { trainingSectionLabel, trainingSections } from "@/lib/config";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { moduleStateLabel, moduleStateTone, moduleStatus } from "@/lib/training";
@@ -21,13 +22,14 @@ import type {
   TrainingProgress,
 } from "@/lib/types";
 import { isUuid, unwrap } from "@/lib/utils";
-import { revokeChemicalAccess, revokeMachineAccess } from "../../access-actions";
+import { revokeChemicalAccess, revokeMachineAccess, unassignTraining } from "../../access-actions";
 import { type AccessOption, GrantAccessForm } from "../../grant-access-form";
 import { BookingList } from "../../../realizelab/bookings/booking-list";
 import { bookingWithMachineSelect, type BookingRow } from "../../../realizelab/bookings/data";
 import { HazardBadges } from "../../../realizelab/chemicals/hazard-badges";
 import { withdrawalSelect, type WithdrawalRow } from "../../../realizelab/usage/data";
 import { UsageTable } from "../../../realizelab/usage/usage-table";
+import { assignmentSelect, type MyAssignment } from "../../../training/data";
 
 export const metadata: Metadata = { title: "User" };
 
@@ -58,7 +60,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork, bookings, chemicals, chemicalAccess] = await Promise.all([
+  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork, bookings, chemicals, chemicalAccess, assignments] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).maybeSingle().then(unwrap<Profile | null>),
     supabase
       .from("machines")
@@ -125,6 +127,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       .eq("user_id", id)
       .order("granted_at")
       .then(unwrap<ChemicalAccessRow[]>),
+    supabase.from("training_assignments").select(assignmentSelect).eq("user_id", id).then(unwrap<MyAssignment[]>),
   ]);
   if (!person) notFound();
 
@@ -154,7 +157,24 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
     .map((c) => ({ value: c.id, label: c.name, group: c.category ?? "Other" }));
   const sortedChemicalAccess = [...chemicalAccess].sort((a, b) => (a.chemical?.name ?? "").localeCompare(b.chemical?.name ?? ""));
 
-  const shownModules = modules.filter((m) => m.is_published || completions.some((c) => c.module_id === m.id));
+  const assignmentByModule = new Map(assignments.map((a) => [a.module_id, a]));
+  const sectionOrder = (m: TrainingModule) => trainingSections.findIndex((s) => s.value === m.section);
+  const bySection = [...modules].sort((a, b) => sectionOrder(a) - sectionOrder(b));
+  const shownModules = bySection.filter(
+    (m) => m.is_published || assignmentByModule.has(m.id) || completions.some((c) => c.module_id === m.id),
+  );
+  const trainingOptions: AccessOption[] = bySection
+    .filter((m) => !assignmentByModule.has(m.id))
+    .map((m) => ({
+      value: m.id,
+      label: m.title,
+      group: trainingSectionLabel(m.section),
+      hint: !m.is_published
+        ? "Draft: not visible until published"
+        : moduleStatus(m, parts, progress, completions).state === "completed"
+          ? "Already completed"
+          : undefined,
+    }));
 
   return (
     <div className="space-y-6">
@@ -276,35 +296,75 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title="Training" className="lg:col-span-2">
-          {shownModules.length === 0 ? (
-            <p className="text-sm text-slate-500">No trainings published yet.</p>
-          ) : (
-            <ul className="space-y-3">
-              {shownModules.map((m) => {
-                const status = moduleStatus(m, parts, progress, completions);
-                const signedOff = completions.some((c) => c.module_id === m.id && c.completed_at === status.completedAt && c.signed_off_by);
-                return (
-                  <li key={m.id}>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-medium text-slate-800">{m.title}</span>
-                      <Badge tone={moduleStateTone[status.state]}>
-                        {moduleStateLabel[status.state]}
-                        {status.state === "in_progress" && ` ${status.done}/${status.total}`}
-                      </Badge>
-                    </div>
-                    {status.completedAt && (
-                      <p className="text-xs text-slate-500">
-                        Completed {formatDate(status.completedAt)}
-                        {signedOff && " (signed off by an admin)"}
-                        {status.validUntil && ` · valid until ${formatDate(status.validUntil)}`}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+        <Card title={`Training (${assignments.length} assigned)`} className="lg:col-span-2">
+          <div className="space-y-4">
+            {shownModules.length === 0 ? (
+              <p className="text-sm text-slate-500">No trainings published yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {shownModules.map((m) => {
+                  const status = moduleStatus(m, parts, progress, completions);
+                  const signedOff = completions.some((c) => c.module_id === m.id && c.completed_at === status.completedAt && c.signed_off_by);
+                  const assignment = assignmentByModule.get(m.id);
+                  return (
+                    <li key={m.id}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link href={`/training/manage/${m.id}`} className="text-sm font-medium text-slate-800 hover:text-indigo-700">
+                            {m.title}
+                          </Link>
+                          <span className="ml-2 text-xs text-slate-500">{trainingSectionLabel(m.section)}</span>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                          {assignment && <Badge tone={status.state === "completed" ? "gray" : "amber"}>Assigned</Badge>}
+                          <Badge tone={moduleStateTone[status.state]}>
+                            {moduleStateLabel[status.state]}
+                            {status.state === "in_progress" && ` ${status.done}/${status.total}`}
+                          </Badge>
+                        </div>
+                      </div>
+                      {status.completedAt && (
+                        <p className="text-xs text-slate-500">
+                          Completed {formatDate(status.completedAt)}
+                          {signedOff && " (signed off by an admin)"}
+                          {status.validUntil && ` · valid until ${formatDate(status.validUntil)}`}
+                        </p>
+                      )}
+                      {assignment && (
+                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                          <span>
+                            Assigned {formatDate(assignment.assigned_at)}
+                            {assignment.assigner && ` by ${displayName(assignment.assigner)}`}
+                            {assignment.note && ` · ${assignment.note}`}
+                          </span>
+                          <form action={unassignTraining.bind(null, assignment.id)}>
+                            <SubmitButton
+                              variant="dangerGhost"
+                              className="!px-1.5 !py-0.5 text-xs"
+                              confirm={`Remove “${m.title}” from ${displayName(person)}'s assigned trainings? Their progress is kept.`}
+                            >
+                              Remove
+                            </SubmitButton>
+                          </form>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="border-t border-slate-100 pt-4">
+              <h3 className="mb-2 text-sm font-medium text-slate-700">Assign trainings</h3>
+              <GrantAccessForm
+                kind="training"
+                fixed={{ name: "user_id", value: person.id }}
+                selectName="module_id"
+                noun={{ one: "training", many: "trainings" }}
+                options={trainingOptions}
+              />
+              <p className="mt-2 text-xs text-slate-500">They see assigned trainings at the top of their Trainings page.</p>
+            </div>
+          </div>
         </Card>
 
         <Card title={`Test results (${attempts.length})`} className="lg:col-span-3">

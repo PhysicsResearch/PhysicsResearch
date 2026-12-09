@@ -1,3 +1,5 @@
+import type { TrainingSection } from "./config";
+
 export type Role = "pending" | "member" | "admin";
 
 export type Profile = {
@@ -65,6 +67,15 @@ export type ChemicalAuthorization = {
   note: string | null;
   granted_by: string | null;
   granted_at: string;
+};
+
+export type TrainingAssignment = {
+  id: string;
+  user_id: string;
+  module_id: string;
+  note: string | null;
+  assigned_by: string | null;
+  assigned_at: string;
 };
 
 export type QuizAttempt = {
@@ -181,6 +192,7 @@ export type WithdrawalResult = {
 
 export type TrainingModule = {
   id: string;
+  section: TrainingSection;
   title: string;
   description: string;
   is_published: boolean;

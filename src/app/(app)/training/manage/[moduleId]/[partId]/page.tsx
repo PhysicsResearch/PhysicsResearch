@@ -13,7 +13,7 @@ import { type EditableQuestion, PartForm, QuestionEditor } from "../../forms";
 
 export const metadata: Metadata = { title: "Edit part" };
 
-export default async function EditPartPage({ params }: PageProps<"/realizelab/training/manage/[moduleId]/[partId]">) {
+export default async function EditPartPage({ params }: PageProps<"/training/manage/[moduleId]/[partId]">) {
   await requireAdmin();
   const { moduleId, partId } = await params;
   if (!isUuid(moduleId) || !isUuid(partId)) notFound();
@@ -49,10 +49,10 @@ export default async function EditPartPage({ params }: PageProps<"/realizelab/tr
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
-        back={{ href: `/realizelab/training/manage/${module.id}`, label: module.title }}
+        back={{ href: `/training/manage/${module.id}`, label: module.title }}
         title={part.title}
         actions={
-          <ButtonLink href={`/realizelab/training/${module.id}/${part.id}`} variant="secondary">
+          <ButtonLink href={`/training/${module.id}/${part.id}`} variant="secondary">
             Preview as user
           </ButtonLink>
         }

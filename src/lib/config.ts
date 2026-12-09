@@ -21,6 +21,16 @@ export const site = {
   currency: "EUR",
 };
 
+/** Parts of the site that have their own trainings (stored in training_modules.section). */
+export const trainingSections = [
+  { value: "realizelab", label: site.labName, href: "/realizelab" },
+  { value: "computing", label: site.clusterName, href: "/computing" },
+] as const;
+
+export type TrainingSection = (typeof trainingSections)[number]["value"];
+
+export const trainingSectionLabel = (value: string) => trainingSections.find((s) => s.value === value)?.label ?? value;
+
 export type Tone = "green" | "amber" | "red" | "gray" | "blue";
 
 export type Option = { value: string; label: string; tone?: Tone };
