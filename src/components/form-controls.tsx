@@ -34,6 +34,7 @@ export function SubmitButton({
   value,
   pending: pendingProp,
   title,
+  disabled = false,
 }: {
   children: ReactNode;
   pendingText?: string;
@@ -47,6 +48,8 @@ export function SubmitButton({
   pending?: boolean;
   /** Tooltip and accessible name, for icon-only buttons. */
   title?: string;
+  /** Disabled even when not pending (e.g. nothing selected yet). */
+  disabled?: boolean;
 }) {
   const status = useFormStatus();
   const pending = pendingProp ?? status.pending;
@@ -55,7 +58,7 @@ export function SubmitButton({
       type="submit"
       name={name}
       value={value}
-      disabled={pending}
+      disabled={pending || disabled}
       title={title}
       aria-label={title}
       className={cn(buttonClass[variant], className)}

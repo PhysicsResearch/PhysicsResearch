@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { moduleStateLabel, moduleStateTone, moduleStatus } from "@/lib/training";
 import type {
   Chemical,
+  ChemicalAuthorization,
   ChemicalWorkRecord,
   Machine,
   MachineAuthorization,
@@ -20,7 +21,7 @@ import type {
   TrainingProgress,
 } from "@/lib/types";
 import { isUuid, unwrap } from "@/lib/utils";
-import { revokeMachineAccess } from "../../access-actions";
+import { revokeChemicalAccess, revokeMachineAccess } from "../../access-actions";
 import { type AccessOption, GrantAccessForm } from "../../grant-access-form";
 import { BookingList } from "../../../realizelab/bookings/booking-list";
 import { bookingWithMachineSelect, type BookingRow } from "../../../realizelab/bookings/data";
@@ -41,6 +42,11 @@ type AuthorizationRow = MachineAuthorization & {
   machine: MachineRow | null;
   granter: Pick<Profile, "full_name" | "email"> | null;
 };
+type ChemicalRow = Pick<Chemical, "id" | "name" | "category" | "status" | "hazards">;
+type ChemicalAccessRow = ChemicalAuthorization & {
+  chemical: ChemicalRow | null;
+  granter: Pick<Profile, "full_name" | "email"> | null;
+};
 type WorkRow = ChemicalWorkRecord & { chemical: Pick<Chemical, "id" | "name" | "hazards"> | null };
 type AttemptRow = Pick<QuizAttempt, "id" | "score" | "passed" | "created_at"> & {
   part: Pick<TrainingPart, "title" | "module_id"> | null;
@@ -52,7 +58,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork, bookings] = await Promise.all([
+  const [person, machines, authorizations, modules, parts, progress, completions, attempts, usage, chemicalWork, bookings, chemicals, chemicalAccess] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).maybeSingle().then(unwrap<Profile | null>),
     supabase
       .from("machines")
@@ -104,6 +110,21 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       .order("starts_at", { ascending: false })
       .limit(30)
       .then(unwrap<BookingRow[]>),
+    supabase
+      .from("chemicals")
+      .select("id, name, category, status, hazards")
+      .not("status", "in", "(forbidden,disposed)")
+      .order("category")
+      .order("name")
+      .then(unwrap<ChemicalRow[]>),
+    supabase
+      .from("chemical_authorizations")
+      .select(
+        "*, chemical:chemicals(id, name, category, status, hazards), granter:profiles!chemical_authorizations_granted_by_fkey(full_name, email)",
+      )
+      .eq("user_id", id)
+      .order("granted_at")
+      .then(unwrap<ChemicalAccessRow[]>),
   ]);
   if (!person) notFound();
 
@@ -122,9 +143,16 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
     .filter((m) => !granted.has(m.id) && m.status !== "retired")
     .map((m) => ({
       value: m.id,
-      label: trainingMissing(m) ? `${m.name} — required training not done` : m.name,
+      label: m.name,
+      hint: trainingMissing(m) ? "Required training not done" : undefined,
       group: m.category ?? "Other",
     }));
+
+  const allowedChemicals = new Set(chemicalAccess.map((a) => a.chemical_id));
+  const chemicalOptions: AccessOption[] = chemicals
+    .filter((c) => !allowedChemicals.has(c.id))
+    .map((c) => ({ value: c.id, label: c.name, group: c.category ?? "Other" }));
+  const sortedChemicalAccess = [...chemicalAccess].sort((a, b) => (a.chemical?.name ?? "").localeCompare(b.chemical?.name ?? ""));
 
   const shownModules = modules.filter((m) => m.is_published || completions.some((c) => c.module_id === m.id));
 
@@ -137,6 +165,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
         description={`${person.email} · account since ${formatDate(person.created_at)}`}
       />
 
+      <div className="grid gap-6 lg:grid-cols-2">
       <Card title={`Machine access (${authorizations.length})`}>
         <div className="space-y-4">
           {authorizations.length === 0 ? (
@@ -177,16 +206,74 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
             </ul>
           )}
           <div className="border-t border-slate-100 pt-4">
-            <h3 className="mb-2 text-sm font-medium text-slate-700">Give access to a machine</h3>
+            <h3 className="mb-2 text-sm font-medium text-slate-700">Give access to machines</h3>
             <GrantAccessForm
               fixed={{ name: "user_id", value: person.id }}
               selectName="machine_id"
-              placeholder="Choose a machine…"
+              noun={{ one: "machine", many: "machines" }}
               options={machineOptions}
             />
           </div>
         </div>
       </Card>
+
+      <Card title={`Chemical access (${chemicalAccess.length})`}>
+        <div className="space-y-4">
+          {sortedChemicalAccess.length === 0 ? (
+            <p className="text-sm text-slate-500">{displayName(person)} has not been allowed to use any chemical yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {sortedChemicalAccess.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.chemical ? (
+                        <Link href={`/realizelab/chemicals/${a.chemical.id}`} className="font-medium text-indigo-700 hover:underline">
+                          {a.chemical.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">Deleted chemical</span>
+                      )}
+                      {a.chemical?.status === "forbidden" && <Badge tone="red">Now forbidden</Badge>}
+                    </div>
+                    {a.chemical && a.chemical.hazards.length > 0 && (
+                      <div className="mt-1">
+                        <HazardBadges values={a.chemical.hazards} />
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-500">
+                      Since {formatDate(a.granted_at)}
+                      {a.granter && ` · by ${displayName(a.granter)}`}
+                      {a.note && ` · ${a.note}`}
+                    </p>
+                  </div>
+                  <form action={revokeChemicalAccess.bind(null, a.id)}>
+                    <SubmitButton
+                      variant="dangerGhost"
+                      className="!px-2 !py-1 text-xs"
+                      confirm={`Remove ${displayName(person)}'s access to ${a.chemical?.name ?? "this chemical"}?`}
+                    >
+                      Remove
+                    </SubmitButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="border-t border-slate-100 pt-4">
+            <h3 className="mb-2 text-sm font-medium text-slate-700">Allow chemicals</h3>
+            <GrantAccessForm
+              kind="chemical"
+              fixed={{ name: "user_id", value: person.id }}
+              selectName="chemical_id"
+              noun={{ one: "chemical", many: "chemicals" }}
+              options={chemicalOptions}
+            />
+            <p className="mt-2 text-xs text-slate-500">Chemicals that are forbidden in the lab or disposed of are not in the list.</p>
+          </div>
+        </div>
+      </Card>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Training" className="lg:col-span-2">

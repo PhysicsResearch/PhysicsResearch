@@ -281,11 +281,11 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
           )}
           {isAdmin && (
             <div className="border-t border-slate-100 pt-4">
-              <h3 className="mb-2 text-sm font-medium text-slate-700">Give someone access</h3>
+              <h3 className="mb-2 text-sm font-medium text-slate-700">Give people access</h3>
               <GrantAccessForm
                 fixed={{ name: "machine_id", value: machine.id }}
                 selectName="user_id"
-                placeholder="Choose a person…"
+                noun={{ one: "person", many: "people" }}
                 options={accessOptions}
               />
             </div>
@@ -363,7 +363,7 @@ async function personOptions(
   return people
     .filter((p) => p.role !== "pending" && !alreadyGranted.has(p.id))
     .sort((a, b) => displayName(a).localeCompare(displayName(b)))
-    .map((p) => ({ value: p.id, label: hasValidTraining(p.id) ? displayName(p) : `${displayName(p)} — required training not done` }));
+    .map((p) => ({ value: p.id, label: displayName(p), hint: hasValidTraining(p.id) ? undefined : "Required training not done" }));
 }
 
 async function loadTraining(moduleId: string, userId: string) {

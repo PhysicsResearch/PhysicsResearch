@@ -5,7 +5,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Machine, MachineAuthorization } from "@/lib/types";
+import type { Chemical, ChemicalAuthorization, Machine, MachineAuthorization } from "@/lib/types";
 import { unwrap } from "@/lib/utils";
 import { NameForm, PasswordForm } from "./account-forms";
 
@@ -23,6 +23,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       : unwrap<(Pick<MachineAuthorization, "id" | "granted_at"> & { machine: Pick<Machine, "id" | "name"> | null })[]>(
           await supabase.from("machine_authorizations").select("id, granted_at, machine:machines(id, name)").eq("user_id", profile.id),
         ).sort((a, b) => (a.machine?.name ?? "").localeCompare(b.machine?.name ?? ""));
+  const myChemicals =
+    profile.role === "pending"
+      ? []
+      : unwrap<(Pick<ChemicalAuthorization, "id" | "granted_at"> & { chemical: Pick<Chemical, "id" | "name"> | null })[]>(
+          await supabase.from("chemical_authorizations").select("id, granted_at, chemical:chemicals(id, name)").eq("user_id", profile.id),
+        ).sort((a, b) => (a.chemical?.name ?? "").localeCompare(b.chemical?.name ?? ""));
 
   return (
     <>
@@ -62,6 +68,28 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
                       </Link>
                     ) : (
                       <span>Deleted machine</span>
+                    )}
+                    <span className="text-xs text-slate-500">since {formatDate(a.granted_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+        {profile.role !== "pending" && (
+          <Card title="Chemicals you may use" className="mt-6">
+            {myChemicals.length === 0 ? (
+              <p className="text-sm text-slate-500">You have not been allowed to use any chemical yet. Ask an admin before you use one.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {myChemicals.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    {a.chemical ? (
+                      <Link href={`/realizelab/chemicals/${a.chemical.id}`} className="font-medium text-indigo-700 hover:underline">
+                        {a.chemical.name}
+                      </Link>
+                    ) : (
+                      <span>Deleted chemical</span>
                     )}
                     <span className="text-xs text-slate-500">since {formatDate(a.granted_at)}</span>
                   </li>

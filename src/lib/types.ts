@@ -57,6 +57,16 @@ export type MachineBooking = {
   cancelled_by: string | null;
 };
 
+/** A user may use a chemical (granted by an admin). */
+export type ChemicalAuthorization = {
+  id: string;
+  user_id: string;
+  chemical_id: string;
+  note: string | null;
+  granted_by: string | null;
+  granted_at: string;
+};
+
 export type QuizAttempt = {
   id: string;
   user_id: string;

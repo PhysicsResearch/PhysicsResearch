@@ -39,7 +39,7 @@ export default async function ChemicalsPage({ searchParams }: PageProps<"/realiz
   if (status) query = query.eq("status", status);
   else query = query.not("status", "in", `(${nonStockChemicalStatuses.join(",")})`);
   if (hazard) query = query.contains("hazards", [hazard]);
-  const [chemicals, forbidden] = await Promise.all([
+  const [chemicals, forbidden, myAccess] = await Promise.all([
     query.then(unwrap<Chemical[]>),
     supabase
       .from("chemicals")
@@ -47,7 +47,9 @@ export default async function ChemicalsPage({ searchParams }: PageProps<"/realiz
       .eq("status", forbiddenStatus)
       .order("name")
       .then(unwrap<Pick<Chemical, "id" | "name" | "category" | "hazards" | "custom_fields">[]>),
+    supabase.from("chemical_authorizations").select("chemical_id").eq("user_id", profile.id).then(unwrap<{ chemical_id: string }[]>),
   ]);
+  const mine = new Set(myAccess.map((a) => a.chemical_id));
   const filtered = Boolean(q || status || hazard);
 
   return (
@@ -127,6 +129,7 @@ export default async function ChemicalsPage({ searchParams }: PageProps<"/realiz
                 <th className={tableClass.th}>Quantity</th>
                 <th className={tableClass.th}>Location</th>
                 <th className={tableClass.th}>Status</th>
+                <th className={tableClass.th}>Your access</th>
                 <th className={tableClass.th}>Expires</th>
                 <th className={tableClass.th}>SDS</th>
               </tr>
@@ -166,6 +169,9 @@ export default async function ChemicalsPage({ searchParams }: PageProps<"/realiz
                     <td className={tableClass.td}>{c.location || "—"}</td>
                     <td className={tableClass.td}>
                       <Badge tone={optionTone(chemicalStatuses, c.status)}>{optionLabel(chemicalStatuses, c.status)}</Badge>
+                    </td>
+                    <td className={tableClass.td}>
+                      {mine.has(c.id) ? <Badge tone="green">✓ Allowed</Badge> : <span className="text-xs text-slate-400">Not given</span>}
                     </td>
                     <td className={`${tableClass.td} whitespace-nowrap`}>
                       {c.expires_on && days !== null ? (
