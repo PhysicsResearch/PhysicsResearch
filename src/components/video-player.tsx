@@ -15,8 +15,9 @@ export function VideoPlayer({ source, title }: { source: VideoSource; title: str
     );
   }
   if (source.kind === "embed") {
+    // A span (shown as a block), not a div: in Markdown text the player sits inside a paragraph.
     return (
-      <div className="aspect-video overflow-hidden rounded-md border border-slate-200">
+      <span className="block aspect-video overflow-hidden rounded-md border border-slate-200">
         <iframe
           src={source.src}
           title={title}
@@ -24,7 +25,7 @@ export function VideoPlayer({ source, title }: { source: VideoSource; title: str
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
         />
-      </div>
+      </span>
     );
   }
   return (

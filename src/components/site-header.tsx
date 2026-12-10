@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { site } from "@/lib/config";
-import { displayName } from "@/lib/auth";
+import { displayName, hasAccess } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
 import type { Profile } from "@/lib/types";
 import { NavLink } from "./nav-link";
@@ -17,7 +17,7 @@ export function Logo({ className = "h-7 w-7" }: { className?: string }) {
 }
 
 export function SiteHeader({ profile }: { profile: Profile | null }) {
-  const isMember = profile && profile.role !== "pending";
+  const isMember = profile && hasAccess(profile);
   return (
     <header className="bg-indigo-900 text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">

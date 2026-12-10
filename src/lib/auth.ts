@@ -18,7 +18,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, email, full_name, role, created_at")
+    .select("id, email, full_name, role, created_at, left_at")
     .eq("id", userId)
     .maybeSingle();
   // Fail loudly: returning null here would send a signed-in user back to the
@@ -39,10 +39,15 @@ export async function requireUser() {
   return profile;
 }
 
-/** An approved lab member (or admin). */
+/** Approved and still active (not set inactive after leaving the group). */
+export function hasAccess(profile: Pick<Profile, "role" | "left_at">) {
+  return profile.role !== "pending" && !profile.left_at;
+}
+
+/** An approved, active lab member (or admin). */
 export async function requireMember() {
   const profile = await requireUser();
-  if (profile.role === "pending") redirect("/pending");
+  if (!hasAccess(profile)) redirect("/pending");
   return profile;
 }
 

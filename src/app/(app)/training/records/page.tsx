@@ -18,7 +18,7 @@ export default async function TrainingRecordsPage() {
   const supabase = await createClient();
 
   const [people, rawModules, parts, progress, completions, assignments] = await Promise.all([
-    supabase.from("profiles").select("*").neq("role", "pending").order("full_name").then(unwrap<Profile[]>),
+    supabase.from("profiles").select("*").neq("role", "pending").is("left_at", null).order("full_name").then(unwrap<Profile[]>),
     supabase.from("training_modules").select("*").eq("is_published", true).order("sort_order").order("title").then(unwrap<TrainingModule[]>),
     supabase.from("training_parts").select("id, module_id").then(unwrap<TrainingPart[]>),
     supabase.from("training_progress").select("user_id, part_id").then(unwrap<TrainingProgress[]>),

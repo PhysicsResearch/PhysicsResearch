@@ -8,6 +8,8 @@ export type Profile = {
   full_name: string | null;
   role: Role;
   created_at: string;
+  /** When an admin set the person inactive (they left the group); null while active. */
+  left_at: string | null;
 };
 
 export type CustomField = { key: string; value: string };

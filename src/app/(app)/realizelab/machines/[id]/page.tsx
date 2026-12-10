@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/form-controls";
 import { Markdown } from "@/components/markdown";
 import { Badge, ButtonLink, Card, DetailList, ExternalLink, PageHeader } from "@/components/ui";
-import { displayName, requireMember } from "@/lib/auth";
+import { displayName, hasAccess, requireMember } from "@/lib/auth";
 import { machineStatuses, maintenanceKinds, optionLabel, optionTone } from "@/lib/config";
 import { daysUntil, formatDate, formatMoney, relativeDays, today } from "@/lib/format";
 import { nextMaintenanceDue } from "@/lib/lab";
@@ -48,7 +48,7 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .then(unwrap<MaintenanceLog[]>),
-    supabase.from("profiles").select("id, full_name, email, role").then(unwrap<Pick<Profile, "id" | "full_name" | "email" | "role">[]>),
+    supabase.from("profiles").select("id, full_name, email, role, left_at").then(unwrap<Pick<Profile, "id" | "full_name" | "email" | "role" | "left_at">[]>),
     supabase
       .from("machine_authorizations")
       .select("*")
@@ -83,11 +83,13 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
   const myAccess = access.some((a) => a.user_id === profile.id);
   const authorizedPeople = access
     .map((a) => ({ access: a, person: peopleById.get(a.user_id) }))
+    // People who left keep their access records (see their user page), but no longer use the machine.
+    .filter(({ person }) => !person?.left_at)
     .sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
   const mayBook = isAdmin ? machine.status !== "retired" : myAccess && !unbookableStatuses.includes(machine.status);
   const bookingPeople = isAdmin
     ? people
-        .filter((p) => p.role !== "pending")
+        .filter(hasAccess)
         .map((p) => ({ id: p.id, name: displayName(p) }))
         .sort((a, b) => a.name.localeCompare(b.name))
     : undefined;
@@ -242,7 +244,7 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
         </div>
       </Card>
 
-      <Card title={`Who may use this machine (${access.length})`}>
+      <Card title={`Who may use this machine (${authorizedPeople.length})`}>
         <div className="space-y-4">
           {authorizedPeople.length === 0 ? (
             <p className="text-sm text-slate-500">No one has been given access yet.</p>
@@ -341,7 +343,7 @@ export default async function MachinePage({ params }: PageProps<"/realizelab/mac
 /** Approved people without access yet, for the admin dropdown; flags those without valid required training. */
 async function personOptions(
   machine: Machine,
-  people: Pick<Profile, "id" | "full_name" | "email" | "role">[],
+  people: Pick<Profile, "id" | "full_name" | "email" | "role" | "left_at">[],
   alreadyGranted: Set<string>,
 ): Promise<AccessOption[]> {
   let hasValidTraining: (userId: string) => boolean = () => true;
@@ -361,7 +363,7 @@ async function personOptions(
     }
   }
   return people
-    .filter((p) => p.role !== "pending" && !alreadyGranted.has(p.id))
+    .filter((p) => hasAccess(p) && !alreadyGranted.has(p.id))
     .sort((a, b) => displayName(a).localeCompare(displayName(b)))
     .map((p) => ({ value: p.id, label: displayName(p), hint: hasValidTraining(p.id) ? undefined : "Required training not done" }));
 }

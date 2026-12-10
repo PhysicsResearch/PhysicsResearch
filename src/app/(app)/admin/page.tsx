@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, Role } from "@/lib/types";
 import { unwrap } from "@/lib/utils";
-import { setRole } from "./actions";
+import { setActive, setRole } from "./actions";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -27,14 +27,17 @@ export default async function AdminPage() {
   ]);
   const machineCount = (userId: string) => access.filter((a) => a.user_id === userId).length;
   const chemicalCount = (userId: string) => chemicalAccess.filter((a) => a.user_id === userId).length;
-  const pending = people.filter((p) => p.role === "pending");
-  const others = people.filter((p) => p.role !== "pending");
+  const inactive = people
+    .filter((p) => p.left_at)
+    .sort((a, b) => (b.left_at ?? "").localeCompare(a.left_at ?? ""));
+  const pending = people.filter((p) => !p.left_at && p.role === "pending");
+  const active = people.filter((p) => !p.left_at && p.role !== "pending");
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Approve new accounts and choose what people can do. Click a name to see their test results and to choose which machines and chemicals they may use."
+        description="Approve new accounts and choose what people can do. Click a name to see their test results and to choose which machines and chemicals they may use. When someone finishes, set them inactive: they lose access, but their records are kept."
       />
 
       <Card title={`Waiting for approval (${pending.length})`}>
@@ -59,75 +62,137 @@ export default async function AdminPage() {
         )}
       </Card>
 
-      <div className={tableClass.wrapper}>
-        <table className={tableClass.table}>
-          <thead>
-            <tr>
-              <th className={tableClass.th}>Name</th>
-              <th className={tableClass.th}>Email</th>
-              <th className={tableClass.th}>Role</th>
-              <th className={tableClass.th}>Machines</th>
-              <th className={tableClass.th}>Chemicals</th>
-              <th className={tableClass.th}>Since</th>
-              <th className={tableClass.th}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {others.map((p) => (
-              <tr key={p.id} className={tableClass.row}>
-                <td className={`${tableClass.td} font-medium text-slate-900`}>
-                  <Link href={`/admin/users/${p.id}`} className="text-indigo-700 hover:underline">
-                    {displayName(p)}
-                  </Link>
-                  {p.id === me.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}
-                </td>
-                <td className={tableClass.td}>{p.email}</td>
-                <td className={tableClass.td}>
-                  <Badge tone={roleInfo[p.role].tone}>{roleInfo[p.role].label}</Badge>
-                </td>
-                <td className={tableClass.td}>
-                  <Link href={`/admin/users/${p.id}`} className="text-slate-700 hover:text-indigo-700 hover:underline">
-                    {machineCount(p.id) === 0 ? "None" : machineCount(p.id)}
-                  </Link>
-                </td>
-                <td className={tableClass.td}>
-                  <Link href={`/admin/users/${p.id}`} className="text-slate-700 hover:text-indigo-700 hover:underline">
-                    {chemicalCount(p.id) === 0 ? "None" : chemicalCount(p.id)}
-                  </Link>
-                </td>
-                <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.created_at)}</td>
-                <td className={`${tableClass.td} text-right`}>
-                  <div className="flex justify-end gap-1">
-                    {p.role === "member" && (
-                      <form action={setRole.bind(null, p.id, "admin")}>
-                        <SubmitButton variant="ghost" className="!py-1 text-xs" confirm={`Make ${displayName(p)} an admin?`}>
-                          Make admin
-                        </SubmitButton>
-                      </form>
-                    )}
-                    {p.role === "admin" && p.id !== me.id && (
-                      <form action={setRole.bind(null, p.id, "member")}>
-                        <SubmitButton variant="ghost" className="!py-1 text-xs" confirm={`Remove admin rights from ${displayName(p)}?`}>
-                          Make member
-                        </SubmitButton>
-                      </form>
-                    )}
-                    {p.id !== me.id && (
-                      <form action={setRole.bind(null, p.id, "pending")}>
-                        <SubmitButton variant="dangerGhost" className="!py-1 text-xs" confirm={`Remove ${displayName(p)}'s access to the site?`}>
-                          Remove access
-                        </SubmitButton>
-                      </form>
-                    )}
-                  </div>
-                </td>
+      <Card title={`Active (${active.length})`} bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className={tableClass.table}>
+            <thead>
+              <tr>
+                <th className={tableClass.th}>Name</th>
+                <th className={tableClass.th}>Email</th>
+                <th className={tableClass.th}>Role</th>
+                <th className={tableClass.th}>Machines</th>
+                <th className={tableClass.th}>Chemicals</th>
+                <th className={tableClass.th}>Registered</th>
+                <th className={tableClass.th}>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {active.map((p) => (
+                <tr key={p.id} className={tableClass.row}>
+                  <td className={`${tableClass.td} font-medium text-slate-900`}>
+                    <Link href={`/admin/users/${p.id}`} className="text-indigo-700 hover:underline">
+                      {displayName(p)}
+                    </Link>
+                    {p.id === me.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}
+                  </td>
+                  <td className={tableClass.td}>{p.email}</td>
+                  <td className={tableClass.td}>
+                    <Badge tone={roleInfo[p.role].tone}>{roleInfo[p.role].label}</Badge>
+                  </td>
+                  <td className={tableClass.td}>
+                    <Link href={`/admin/users/${p.id}`} className="text-slate-700 hover:text-indigo-700 hover:underline">
+                      {machineCount(p.id) === 0 ? "None" : machineCount(p.id)}
+                    </Link>
+                  </td>
+                  <td className={tableClass.td}>
+                    <Link href={`/admin/users/${p.id}`} className="text-slate-700 hover:text-indigo-700 hover:underline">
+                      {chemicalCount(p.id) === 0 ? "None" : chemicalCount(p.id)}
+                    </Link>
+                  </td>
+                  <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.created_at)}</td>
+                  <td className={`${tableClass.td} text-right`}>
+                    <div className="flex justify-end gap-1">
+                      {p.role === "member" && (
+                        <form action={setRole.bind(null, p.id, "admin")}>
+                          <SubmitButton variant="ghost" className="!py-1 text-xs" confirm={`Make ${displayName(p)} an admin?`}>
+                            Make admin
+                          </SubmitButton>
+                        </form>
+                      )}
+                      {p.role === "admin" && p.id !== me.id && (
+                        <form action={setRole.bind(null, p.id, "member")}>
+                          <SubmitButton variant="ghost" className="!py-1 text-xs" confirm={`Remove admin rights from ${displayName(p)}?`}>
+                            Make member
+                          </SubmitButton>
+                        </form>
+                      )}
+                      {p.id !== me.id && (
+                        <form action={setActive.bind(null, p.id, false)}>
+                          <SubmitButton
+                            variant="ghost"
+                            className="!py-1 text-xs"
+                            confirm={`Set ${displayName(p)} inactive? They lose access to the site, but their records are kept. Bookings they have not started yet are removed.`}
+                          >
+                            Set inactive
+                          </SubmitButton>
+                        </form>
+                      )}
+                      {p.id !== me.id && (
+                        <form action={setRole.bind(null, p.id, "pending")}>
+                          <SubmitButton variant="dangerGhost" className="!py-1 text-xs" confirm={`Remove ${displayName(p)}'s access to the site?`}>
+                            Remove access
+                          </SubmitButton>
+                        </form>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card title={`Inactive (${inactive.length})`} bodyClassName="p-0">
+        {inactive.length === 0 ? (
+          <p className="p-5 text-sm text-slate-500">No one has been set inactive.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className={tableClass.table}>
+              <thead>
+                <tr>
+                  <th className={tableClass.th}>Name</th>
+                  <th className={tableClass.th}>Email</th>
+                  <th className={tableClass.th}>Role</th>
+                  <th className={tableClass.th}>Registered</th>
+                  <th className={tableClass.th}>Left</th>
+                  <th className={tableClass.th}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {inactive.map((p) => (
+                  <tr key={p.id} className={tableClass.row}>
+                    <td className={`${tableClass.td} font-medium text-slate-900`}>
+                      <Link href={`/admin/users/${p.id}`} className="text-indigo-700 hover:underline">
+                        {displayName(p)}
+                      </Link>
+                    </td>
+                    <td className={tableClass.td}>{p.email}</td>
+                    <td className={tableClass.td}>{roleInfo[p.role].label}</td>
+                    <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.created_at)}</td>
+                    <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.left_at)}</td>
+                    <td className={`${tableClass.td} text-right`}>
+                      <form action={setActive.bind(null, p.id, true)}>
+                        <SubmitButton
+                          variant="ghost"
+                          className="!py-1 text-xs"
+                          confirm={`Make ${displayName(p)} active again? They get their ${roleInfo[p.role].label.toLowerCase()} access back.`}
+                        >
+                          Reactivate
+                        </SubmitButton>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

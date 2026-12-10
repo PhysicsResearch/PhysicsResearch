@@ -26,6 +26,9 @@ export default function RealizeLabLayout({ children }: { children: ReactNode }) 
           <NavLink href="/realizelab/usage" variant="tab">
             Usage
           </NavLink>
+          <NavLink href="/realizelab/guides" variant="tab">
+            User guides
+          </NavLink>
         </nav>
       </div>
       {children}

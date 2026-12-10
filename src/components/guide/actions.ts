@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { checkbox, errorMessage, FormError, type FormState, numberOrNull, requiredText, text } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/utils";
-import { GUIDE_SECTION, guideHref, HOME_SLUG, SLUG_PATTERN, slugify } from "./guide-utils";
+import { type GuideSection, guideHref, guideSites, HOME_SLUG, isGuideSection, SLUG_PATTERN, slugify } from "./utils";
 
 function pageValues(formData: FormData, { isHome }: { isHome: boolean }) {
   const title = requiredText(formData, "title", "Title");
@@ -34,12 +34,17 @@ function saveError(error: { code?: string; message: string }, slug: string) {
   return error.message; // includes the database's own messages, e.g. "A page cannot be placed inside itself."
 }
 
-function refresh() {
-  revalidatePath("/computing", "layout");
+function checkSection(section: GuideSection) {
+  if (!isGuideSection(section)) throw new Error("Unknown guide.");
 }
 
-export async function createGuidePage(_prev: FormState, formData: FormData): Promise<FormState> {
+function refresh(section: GuideSection) {
+  revalidatePath(guideSites[section].basePath, "layout");
+}
+
+export async function createGuidePage(section: GuideSection, _prev: FormState, formData: FormData): Promise<FormState> {
   const me = await requireAdmin();
+  checkSection(section);
   let values;
   try {
     values = pageValues(formData, { isHome: false });
@@ -47,16 +52,17 @@ export async function createGuidePage(_prev: FormState, formData: FormData): Pro
     return { error: errorMessage(error) };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from("guide_pages").insert({ ...values, section: GUIDE_SECTION, updated_by: me.id });
+  const { error } = await supabase.from("guide_pages").insert({ ...values, section, updated_by: me.id });
   if (error) return { error: saveError(error, values.slug) };
-  refresh();
-  redirect(guideHref(values.slug));
+  refresh(section);
+  redirect(guideHref(section, values.slug));
 }
 
-export async function updateGuidePage(pageId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function updateGuidePage(section: GuideSection, pageId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const me = await requireAdmin();
+  checkSection(section);
   const supabase = await createClient();
-  const { data: current } = await supabase.from("guide_pages").select("slug").eq("id", pageId).maybeSingle();
+  const { data: current } = await supabase.from("guide_pages").select("slug").eq("id", pageId).eq("section", section).maybeSingle();
   if (!current) return { error: "This page no longer exists." };
   let values;
   try {
@@ -67,19 +73,21 @@ export async function updateGuidePage(pageId: string, _prev: FormState, formData
   const { error } = await supabase
     .from("guide_pages")
     .update({ ...values, updated_by: me.id })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("section", section);
   if (error) return { error: saveError(error, values.slug) };
-  refresh();
-  redirect(guideHref(values.slug));
+  refresh(section);
+  redirect(guideHref(section, values.slug));
 }
 
-export async function deleteGuidePage(pageId: string) {
+export async function deleteGuidePage(section: GuideSection, pageId: string) {
   await requireAdmin();
+  checkSection(section);
   const supabase = await createClient();
-  const { data: current } = await supabase.from("guide_pages").select("slug").eq("id", pageId).maybeSingle();
-  if (current?.slug === HOME_SLUG) throw new Error("The start page of the guide cannot be deleted; edit it instead.");
-  const { error } = await supabase.from("guide_pages").delete().eq("id", pageId);
+  const { data: current } = await supabase.from("guide_pages").select("slug").eq("id", pageId).eq("section", section).maybeSingle();
+  if (current?.slug === HOME_SLUG) throw new Error("The start page of a guide cannot be deleted; edit it instead.");
+  const { error } = await supabase.from("guide_pages").delete().eq("id", pageId).eq("section", section);
   if (error) throw new Error(error.code === "23503" ? "Move or delete its sub-pages first." : error.message);
-  refresh();
-  redirect("/computing");
+  refresh(section);
+  redirect(guideSites[section].basePath);
 }

@@ -15,3 +15,12 @@ export async function setRole(userId: string, role: Role) {
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
 }
+
+/** Inactive: the person left the group. They lose access, but their records are kept. */
+export async function setActive(userId: string, active: boolean) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_user_active", { p_user_id: userId, p_active: active });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin", "layout");
+}

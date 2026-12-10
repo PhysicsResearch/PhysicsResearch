@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { hasAccess, requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Chemical, ChemicalAuthorization, Machine, MachineAuthorization } from "@/lib/types";
@@ -18,13 +18,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   const { reset } = await searchParams;
   const supabase = await createClient();
   const myMachines =
-    profile.role === "pending"
+    !hasAccess(profile)
       ? []
       : unwrap<(Pick<MachineAuthorization, "id" | "granted_at"> & { machine: Pick<Machine, "id" | "name"> | null })[]>(
           await supabase.from("machine_authorizations").select("id, granted_at, machine:machines(id, name)").eq("user_id", profile.id),
         ).sort((a, b) => (a.machine?.name ?? "").localeCompare(b.machine?.name ?? ""));
   const myChemicals =
-    profile.role === "pending"
+    !hasAccess(profile)
       ? []
       : unwrap<(Pick<ChemicalAuthorization, "id" | "granted_at"> & { chemical: Pick<Chemical, "id" | "name"> | null })[]>(
           await supabase.from("chemical_authorizations").select("id, granted_at, chemical:chemicals(id, name)").eq("user_id", profile.id),
@@ -37,7 +37,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         <PageHeader
           title="Your account"
           description={profile.email}
-          badge={<Badge tone={profile.role === "pending" ? "amber" : "blue"}>{roleLabel[profile.role]}</Badge>}
+          badge={
+            profile.left_at ? (
+              <Badge>Inactive since {formatDate(profile.left_at)}</Badge>
+            ) : (
+              <Badge tone={profile.role === "pending" ? "amber" : "blue"}>{roleLabel[profile.role]}</Badge>
+            )
+          }
         />
         {reset && (
           <p className="mb-6 rounded-md border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
@@ -52,7 +58,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <PasswordForm />
           </Card>
         </div>
-        {profile.role !== "pending" && (
+        {hasAccess(profile) && (
           <Card title="Machines you may use" className="mt-6">
             {myMachines.length === 0 ? (
               <p className="text-sm text-slate-500">
@@ -76,7 +82,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             )}
           </Card>
         )}
-        {profile.role !== "pending" && (
+        {hasAccess(profile) && (
           <Card title="Chemicals you may use" className="mt-6">
             {myChemicals.length === 0 ? (
               <p className="text-sm text-slate-500">You have not been allowed to use any chemical yet. Ask an admin before you use one.</p>

@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/format";
 import { resolveMediaLinks } from "@/lib/media";
 import { createClient } from "@/lib/supabase/server";
 import type { GuidePage } from "@/lib/types";
-import { buildTree, flatten, type GuideListItem, guideHref } from "./guide-utils";
+import { buildTree, flatten, type GuideListItem, type GuideSection, guideHref } from "./utils";
 
 /** A guide page's text (Markdown, with uploaded images). */
 export async function GuideArticle({ page }: { page: GuidePage }) {
@@ -19,7 +19,7 @@ export async function GuideArticle({ page }: { page: GuidePage }) {
 }
 
 /** "← previous · next →" in the order of the contents tree. */
-export function GuidePager({ pages, currentId }: { pages: GuideListItem[]; currentId: string }) {
+export function GuidePager({ section, pages, currentId }: { section: GuideSection; pages: GuideListItem[]; currentId: string }) {
   const order = flatten(buildTree(pages));
   const index = order.findIndex((p) => p.id === currentId);
   if (index === -1) return null;
@@ -29,14 +29,14 @@ export function GuidePager({ pages, currentId }: { pages: GuideListItem[]; curre
   return (
     <nav aria-label="Previous and next page" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm">
       {previous ? (
-        <Link href={guideHref(previous.slug)} className="text-slate-600 hover:text-slate-900">
+        <Link href={guideHref(section, previous.slug)} className="text-slate-600 hover:text-slate-900">
           ← {previous.title}
         </Link>
       ) : (
         <span />
       )}
       {next && (
-        <Link href={guideHref(next.slug)} className="font-medium text-indigo-600 hover:text-indigo-800">
+        <Link href={guideHref(section, next.slug)} className="font-medium text-indigo-600 hover:text-indigo-800">
           {next.title} →
         </Link>
       )}

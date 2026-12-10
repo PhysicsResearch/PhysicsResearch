@@ -72,6 +72,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/realize
           .from("profiles")
           .select("id, full_name, email")
           .neq("role", "pending")
+          .is("left_at", null)
           .then(unwrap<Pick<Profile, "id" | "full_name" | "email">[]>)
       : Promise.resolve([]),
   ]);

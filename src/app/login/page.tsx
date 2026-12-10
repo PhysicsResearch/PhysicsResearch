@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/site-header";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, hasAccess } from "@/lib/auth";
 import { site } from "@/lib/config";
 import { safeNextPath } from "@/lib/forms";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const error = typeof params.error === "string" ? params.error : undefined;
 
   const profile = await getCurrentProfile();
-  if (profile) redirect(profile.role === "pending" ? "/pending" : safeNextPath(next));
+  if (profile) redirect(hasAccess(profile) ? safeNextPath(next) : "/pending");
 
   return (
     <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-indigo-900 to-indigo-700 px-4 py-12">

@@ -23,6 +23,7 @@ import type {
 } from "@/lib/types";
 import { isUuid, unwrap } from "@/lib/utils";
 import { revokeChemicalAccess, revokeMachineAccess, unassignTraining } from "../../access-actions";
+import { setActive } from "../../actions";
 import { type AccessOption, GrantAccessForm } from "../../grant-access-form";
 import { BookingList } from "../../../realizelab/bookings/booking-list";
 import { bookingWithMachineSelect, type BookingRow } from "../../../realizelab/bookings/data";
@@ -181,9 +182,41 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       <PageHeader
         back={{ href: "/admin", label: "Users" }}
         title={displayName(person)}
-        badge={<Badge tone={roleInfo[person.role].tone}>{roleInfo[person.role].label}</Badge>}
-        description={`${person.email} · account since ${formatDate(person.created_at)}`}
+        badge={
+          person.left_at ? (
+            <Badge>Inactive</Badge>
+          ) : (
+            <Badge tone={roleInfo[person.role].tone}>{roleInfo[person.role].label}</Badge>
+          )
+        }
+        description={
+          `${person.email} · registered ${formatDate(person.created_at)}` +
+          (person.left_at ? ` · left ${formatDate(person.left_at)}` : "")
+        }
+        actions={
+          person.id !== me.id &&
+          person.role !== "pending" && (
+            <form action={setActive.bind(null, person.id, Boolean(person.left_at))}>
+              <SubmitButton
+                variant="secondary"
+                confirm={
+                  person.left_at
+                    ? `Make ${displayName(person)} active again? They get their ${roleInfo[person.role].label.toLowerCase()} access back.`
+                    : `Set ${displayName(person)} inactive? They lose access to the site, but their records are kept. Bookings they have not started yet are removed.`
+                }
+              >
+                {person.left_at ? "Reactivate" : "Set inactive"}
+              </SubmitButton>
+            </form>
+          )
+        }
       />
+      {person.left_at && (
+        <p className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          {displayName(person)} left on {formatDate(person.left_at)} and no longer has access to the site. Their records below
+          are kept.
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
       <Card title={`Machine access (${authorizations.length})`}>

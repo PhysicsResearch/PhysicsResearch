@@ -28,7 +28,7 @@ import { revokeChemicalAccess } from "../../../admin/access-actions";
 import { GrantAccessForm } from "../../../admin/grant-access-form";
 import { WorkRecords, type WorkRecordRow } from "./work-records";
 
-type AccessRow = ChemicalAuthorization & { person: Pick<Profile, "id" | "full_name" | "email"> | null };
+type AccessRow = ChemicalAuthorization & { person: Pick<Profile, "id" | "full_name" | "email" | "left_at"> | null };
 
 export const metadata: Metadata = { title: "Chemical" };
 
@@ -58,17 +58,19 @@ export default async function ChemicalPage({ params }: PageProps<"/realizelab/ch
           .from("profiles")
           .select("id, full_name, email")
           .neq("role", "pending")
+          .is("left_at", null)
           .then(unwrap<Pick<Profile, "id" | "full_name" | "email">[]>)
       : Promise.resolve([]),
     supabase
       .from("chemical_authorizations")
-      .select("*, person:profiles!chemical_authorizations_user_fkey(id, full_name, email)")
+      .select("*, person:profiles!chemical_authorizations_user_fkey(id, full_name, email, left_at)")
       .eq("chemical_id", c.id)
       .then(unwrap<AccessRow[]>),
   ]);
   const isForbidden = c.status === forbiddenStatus;
   const myAccess = access.some((a) => a.user_id === profile.id);
-  const allowedPeople = [...access].sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
+  // People who left keep their access records (see their user page), but no longer use the chemical.
+  const allowedPeople = access.filter((a) => !a.person?.left_at).sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
   const peopleOptions = people
     .map((p) => ({ id: p.id, name: displayName(p) }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -224,7 +226,7 @@ export default async function ChemicalPage({ params }: PageProps<"/realizelab/ch
       </div>
 
       {!isForbidden && (
-        <Card title={`Who may use this chemical (${access.length})`}>
+        <Card title={`Who may use this chemical (${allowedPeople.length})`}>
           <div className="space-y-4">
             {allowedPeople.length === 0 ? (
               <p className="text-sm text-slate-500">No one has been allowed to use it yet.</p>

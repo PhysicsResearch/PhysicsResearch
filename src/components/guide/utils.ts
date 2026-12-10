@@ -1,15 +1,27 @@
-/** Guide helpers that are safe in browser code too (no database access). */
+/** User guide helpers that are safe in browser code too (no database access). */
+import { site, type TrainingSection } from "@/lib/config";
 import type { GuidePage } from "@/lib/types";
 
-/** The Computing & Data user guide lives in guide_pages with this section. */
-export const GUIDE_SECTION = "computing";
-/** The page with this slug is the guide's start page, shown at /computing. */
+/** Each part of the site can have its own user guide (guide_pages.section). */
+export type GuideSection = TrainingSection;
+
+/** Where each guide lives on the site, and what it is called. */
+export const guideSites: Record<GuideSection, { basePath: string; name: string }> = {
+  realizelab: { basePath: "/realizelab/guides", name: `${site.labName} user guides` },
+  computing: { basePath: "/computing", name: site.clusterName },
+};
+
+export const isGuideSection = (value: unknown): value is GuideSection =>
+  typeof value === "string" && Object.hasOwn(guideSites, value);
+
+/** The page with this slug is a guide's start page, shown at the guide's base path. */
 export const HOME_SLUG = "introduction";
+
+export const guideHref = (section: GuideSection, slug: string) =>
+  slug === HOME_SLUG ? guideSites[section].basePath : `${guideSites[section].basePath}/${slug}`;
 
 export type GuideListItem = Pick<GuidePage, "id" | "parent_id" | "slug" | "title" | "sort_order" | "is_published">;
 export type GuideNode = GuideListItem & { depth: number; children: GuideNode[] };
-
-export const guideHref = (slug: string) => (slug === HOME_SLUG ? "/computing" : `/computing/${slug}`);
 
 const bySortOrder = (a: GuideListItem, b: GuideListItem) => a.sort_order - b.sort_order || a.title.localeCompare(b.title);
 
@@ -50,3 +62,7 @@ export function slugify(title: string) {
 }
 
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Indented page titles for a "put it in" list. */
+export const parentOptions = (nodes: GuideNode[]) =>
+  nodes.map((p) => ({ value: p.id, label: `${"   ".repeat(p.depth)}${p.title}` }));

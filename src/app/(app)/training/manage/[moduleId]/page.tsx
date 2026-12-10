@@ -17,7 +17,7 @@ import { CreatePartForm, ModuleSettingsForm } from "../forms";
 export const metadata: Metadata = { title: "Edit training" };
 
 type PartRow = TrainingPart & { quiz_questions: { count: number }[] };
-type Person = Pick<Profile, "id" | "full_name" | "email">;
+type Person = Pick<Profile, "id" | "full_name" | "email" | "left_at">;
 type AssignmentRow = TrainingAssignment & { person: Person | null; assigner: Pick<Profile, "full_name" | "email"> | null };
 
 export default async function EditModulePage({ params }: PageProps<"/training/manage/[moduleId]">) {
@@ -29,11 +29,11 @@ export default async function EditModulePage({ params }: PageProps<"/training/ma
   const [module, rawParts, people, assignments, progress, completions] = await Promise.all([
     supabase.from("training_modules").select("*").eq("id", moduleId).maybeSingle().then(unwrap<TrainingModule | null>),
     supabase.from("training_parts").select("*, quiz_questions(count)").eq("module_id", moduleId).then(unwrap<PartRow[]>),
-    supabase.from("profiles").select("id, full_name, email").neq("role", "pending").order("full_name").then(unwrap<Person[]>),
+    supabase.from("profiles").select("id, full_name, email, left_at").neq("role", "pending").is("left_at", null).order("full_name").then(unwrap<Person[]>),
     supabase
       .from("training_assignments")
       .select(
-        "*, person:profiles!training_assignments_user_fkey(id, full_name, email), assigner:profiles!training_assignments_assigned_by_fkey(full_name, email)",
+        "*, person:profiles!training_assignments_user_fkey(id, full_name, email, left_at), assigner:profiles!training_assignments_assigned_by_fkey(full_name, email)",
       )
       .eq("module_id", moduleId)
       .then(unwrap<AssignmentRow[]>),
@@ -54,7 +54,8 @@ export default async function EditModulePage({ params }: PageProps<"/training/ma
       progress.filter((p) => p.user_id === userId),
       completions.filter((c) => c.user_id === userId),
     );
-  const sortedAssignments = [...assignments].sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
+  // People who left keep their assignments (see their user page), but are not listed here.
+  const sortedAssignments = assignments.filter((a) => !a.person?.left_at).sort((a, b) => displayName(a.person).localeCompare(displayName(b.person)));
   const assignedIds = new Set(assignments.map((a) => a.user_id));
   const personOptions: AccessOption[] = people
     .filter((p) => !assignedIds.has(p.id))
@@ -128,7 +129,7 @@ export default async function EditModulePage({ params }: PageProps<"/training/ma
         </div>
       </Card>
 
-      <Card title={`Assigned to (${assignments.length})`}>
+      <Card title={`Assigned to (${sortedAssignments.length})`}>
         <div className="space-y-4">
           {!module.is_published && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">

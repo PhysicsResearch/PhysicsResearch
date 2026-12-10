@@ -5,34 +5,51 @@ import { FileUpload } from "@/components/file-upload";
 import { FormMessage, SubmitButton, useFormSubmit } from "@/components/form-controls";
 import { Field, inputClass } from "@/components/ui";
 import type { GuidePage } from "@/lib/types";
-import { createGuidePage, updateGuidePage } from "./guide-actions";
+import { createGuidePage, updateGuidePage } from "./actions";
+import { type GuideSection, guideSites } from "./utils";
 
 export type ParentOption = { value: string; label: string };
 
+const VIDEO_FILE = /\.(mp4|m4v|webm|mov)$/i;
+
 /** Create or edit a guide page. `parents` are the pages it can be placed in (never itself or its own sub-pages). */
 export function GuidePageForm({
+  section,
   page,
   parents,
   defaultParentId = null,
   isHome = false,
 }: {
+  section: GuideSection;
   page?: GuidePage;
   parents: ParentOption[];
   defaultParentId?: string | null;
   isHome?: boolean;
 }) {
-  const [state, dispatch, pending] = useActionState(page ? updateGuidePage.bind(null, page.id) : createGuidePage, undefined);
+  const [state, dispatch, pending] = useActionState(
+    page ? updateGuidePage.bind(null, section, page.id) : createGuidePage.bind(null, section),
+    undefined,
+  );
+  const base = guideSites[section].basePath;
   const onSubmit = useFormSubmit(dispatch);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  // Until someone clicks in the text, its cursor sits at the very start: add uploads at the end instead.
+  const cursorPlaced = useRef(false);
   const [uploadKey, setUploadKey] = useState(0);
 
-  function insertImage(path: string | null) {
+  function insertMedia(path: string | null) {
     const textarea = contentRef.current;
     if (!path || !textarea) return;
-    const snippet = `\n\n![Describe the image](media:${path})\n\n`;
-    const position = textarea.selectionStart ?? textarea.value.length;
-    textarea.value = textarea.value.slice(0, position) + snippet + textarea.value.slice(position);
+    const what = VIDEO_FILE.test(path) ? "video" : "image";
+    const position = cursorPlaced.current ? textarea.selectionStart : textarea.value.length;
+    const before = textarea.value.slice(0, position).replace(/\s+$/, "");
+    const after = textarea.value.slice(position).replace(/^\s+/, "");
+    const snippet = `![Describe the ${what}](media:${path})`;
+    textarea.value = [before, snippet, after].filter(Boolean).join("\n\n");
+    const end = (before ? before.length + 2 : 0) + snippet.length;
     textarea.focus();
+    textarea.setSelectionRange(end, end);
+    cursorPlaced.current = true;
   }
 
   return (
@@ -43,13 +60,13 @@ export function GuidePageForm({
         </Field>
         {isHome ? (
           <Field label="Web address" hint="This is the start page of the guide.">
-            <p className="py-2 text-sm text-slate-600">/computing</p>
+            <p className="py-2 text-sm text-slate-600">{base}</p>
           </Field>
         ) : (
           <Field
             label="Web address"
             htmlFor="slug"
-            hint={page ? "/computing/… Changing it breaks links to the old address." : "/computing/… Leave empty to make it from the title."}
+            hint={page ? `${base}/… Changing it breaks links to the old address.` : `${base}/… Leave empty to make it from the title.`}
           >
             <input
               id="slug"
@@ -88,13 +105,15 @@ export function GuidePageForm({
         hint={
           <>
             Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>- list item</code>, <code>[link](https://…)</code>, a link to another
-            page: <code>[Data storage](/computing/data-storage)</code>, a note: <code>&gt; text</code>.
+            page: <code>[Title]({base}/web-address)</code>, a note: <code>&gt; text</code>, a YouTube or Vimeo video:{" "}
+            <code>![Video title](https://youtu.be/…)</code>.
           </>
         }
       >
         <textarea
           id="content"
           ref={contentRef}
+          onFocus={() => (cursorPlaced.current = true)}
           name="content"
           rows={18}
           defaultValue={page?.content}
@@ -103,21 +122,24 @@ export function GuidePageForm({
       </Field>
 
       {page ? (
-        <Field label="Insert image" hint="Uploads the image and adds it to the text where the cursor is.">
+        <Field
+          label="Insert image or video"
+          hint="Click in the text where it should go, then upload (an image, or an MP4/WebM video of at most 50 MB). It appears in the text as a ![…](media:…) line: cut and paste that line to move it. Save the page to see it."
+        >
           <FileUpload
             key={uploadKey}
             bucket="training-media"
             name="_ignored_image"
             folder={`guide/${page.id}`}
-            accept="image/*"
+            accept="image/*,video/mp4,video/webm,video/quicktime"
             onUploaded={(path) => {
-              insertImage(path);
+              insertMedia(path);
               setUploadKey((k) => k + 1);
             }}
           />
         </Field>
       ) : (
-        <p className="text-xs text-slate-500">You can add images after the page has been created.</p>
+        <p className="text-xs text-slate-500">You can add images and videos after the page has been created.</p>
       )}
 
       <label className="flex items-start gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">

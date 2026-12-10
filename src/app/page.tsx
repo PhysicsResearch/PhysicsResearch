@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, hasAccess } from "@/lib/auth";
 import { site } from "@/lib/config";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export default async function HomePage() {
   const profile = await getCurrentProfile();
-  const isMember = profile && profile.role !== "pending";
+  const isMember = profile && hasAccess(profile);
   const configured = isSupabaseConfigured();
 
   return (
@@ -54,7 +54,7 @@ export default async function HomePage() {
           <FacilityCard
             title={site.labName}
             description={site.labDescription}
-            features={["Machine inventory & maintenance log", "Chemical inventory with safety data sheets", "Step-by-step safety training & quizzes"]}
+            features={["Machine inventory, bookings & maintenance log", "Chemical inventory with safety data sheets", "User guides: slicing, print settings, laser cutting…", "Step-by-step safety training & quizzes"]}
             href={isMember ? "/realizelab" : null}
           />
           <FacilityCard

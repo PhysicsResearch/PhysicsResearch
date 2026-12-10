@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { flatten, type GuideNode, guideHref } from "./guide-utils";
+import { flatten, type GuideNode, type GuideSection, guideHref, guideSites } from "./utils";
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -19,15 +19,13 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 /** The guide's contents on the side: click a page to open it; pages with sub-pages fold open and closed. */
-export function GuideTree({ tree, isAdmin }: { tree: GuideNode[]; isAdmin: boolean }) {
+export function GuideTree({ section, tree, isAdmin }: { section: GuideSection; tree: GuideNode[]; isAdmin: boolean }) {
   const pathname = usePathname();
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [openOnPhone, setOpenOnPhone] = useState(false);
 
-  const isActive = (node: GuideNode) => {
-    const href = guideHref(node.slug);
-    return pathname === href || pathname === `${href}/edit`;
-  };
+  const isActive = (node: GuideNode) =>
+    pathname === guideHref(section, node.slug) || pathname === `${guideSites[section].basePath}/${node.slug}/edit`;
   const toggle = (id: string) =>
     setClosed((prev) => {
       const next = new Set(prev);
@@ -60,7 +58,7 @@ export function GuideTree({ tree, isAdmin }: { tree: GuideNode[]; isAdmin: boole
                   <span className="w-6 shrink-0 lg:w-5" aria-hidden />
                 )}
                 <Link
-                  href={guideHref(node.slug)}
+                  href={guideHref(section, node.slug)}
                   onClick={() => setOpenOnPhone(false)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -105,7 +103,7 @@ export function GuideTree({ tree, isAdmin }: { tree: GuideNode[]; isAdmin: boole
       <div className={cn(openOnPhone ? "mt-2 block border-t border-slate-100 pt-2" : "hidden", "lg:mt-0 lg:block lg:border-0 lg:pt-0")}>
         {tree.length === 0 ? <p className="px-1 text-sm text-slate-500">No pages yet.</p> : renderNodes(tree)}
         {isAdmin && (
-          <Link href="/computing/new" className="mt-3 block border-t border-slate-100 px-1 pt-2 text-sm font-medium text-indigo-600 hover:underline">
+          <Link href={`${guideSites[section].basePath}/new`} className="mt-3 block border-t border-slate-100 px-1 pt-2 text-sm font-medium text-indigo-600 hover:underline">
             + New page
           </Link>
         )}
