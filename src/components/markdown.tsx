@@ -30,7 +30,9 @@ export function Markdown({ children }: { children: string }) {
           },
           img: ({ src, alt, title }) => {
             const url = typeof src === "string" ? src : undefined;
-            const video = url ? inlineVideo(url) : null;
+            // A deleted upload leaves no link (media:… could not be resolved): show nothing rather than a broken image.
+            if (!url) return null;
+            const video = inlineVideo(url);
             if (video) return <VideoPlayer source={video} title={alt || title || "Video"} />;
             // eslint-disable-next-line @next/next/no-img-element -- signed storage links and outside images, not optimisable
             return <img src={url} alt={alt ?? ""} title={title} />;

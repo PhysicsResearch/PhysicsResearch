@@ -23,7 +23,8 @@ import type {
 } from "@/lib/types";
 import { isUuid, unwrap } from "@/lib/utils";
 import { revokeChemicalAccess, revokeMachineAccess, unassignTraining } from "../../access-actions";
-import { setActive } from "../../actions";
+import { deleteUser, setActive } from "../../actions";
+import { deleteConfirm } from "../../delete-confirm";
 import { type AccessOption, GrantAccessForm } from "../../grant-access-form";
 import { BookingList } from "../../../realizelab/bookings/booking-list";
 import { bookingWithMachineSelect, type BookingRow } from "../../../realizelab/bookings/data";
@@ -194,20 +195,32 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
           (person.left_at ? ` · left ${formatDate(person.left_at)}` : "")
         }
         actions={
-          person.id !== me.id &&
-          person.role !== "pending" && (
-            <form action={setActive.bind(null, person.id, Boolean(person.left_at))}>
-              <SubmitButton
-                variant="secondary"
-                confirm={
-                  person.left_at
-                    ? `Make ${displayName(person)} active again? They get their ${roleInfo[person.role].label.toLowerCase()} access back.`
-                    : `Set ${displayName(person)} inactive? They lose access to the site, but their records are kept. Bookings they have not started yet are removed.`
-                }
-              >
-                {person.left_at ? "Reactivate" : "Set inactive"}
-              </SubmitButton>
-            </form>
+          person.id !== me.id && (
+            <>
+              {person.role !== "pending" && (
+                <form action={setActive.bind(null, person.id, Boolean(person.left_at))}>
+                  <SubmitButton
+                    variant="secondary"
+                    confirm={
+                      person.left_at
+                        ? `Make ${displayName(person)} active again? They get their ${roleInfo[person.role].label.toLowerCase()} access back.`
+                        : `Set ${displayName(person)} inactive? They lose access to the site, but their records are kept. Bookings they have not started yet are removed.`
+                    }
+                  >
+                    {person.left_at ? "Reactivate" : "Set inactive"}
+                  </SubmitButton>
+                </form>
+              )}
+              <form action={deleteUser.bind(null, person.id)}>
+                <SubmitButton
+                  variant="danger"
+                  pendingText="Deleting…"
+                  confirm={deleteConfirm(person, person.role !== "pending" && !person.left_at)}
+                >
+                  Delete
+                </SubmitButton>
+              </form>
+            </>
           )
         }
       />
@@ -504,7 +517,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
           </Link>
         }
       >
-        <UsageTable rows={usage} canDelete showItem />
+        <UsageTable rows={usage} me={me} returnTo={`/admin/users/${person.id}`} showItem />
       </Card>
     </div>
   );

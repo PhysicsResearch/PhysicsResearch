@@ -42,12 +42,17 @@ export default async function UsagePage({ searchParams }: PageProps<"/realizelab
       )
     : all;
   const filtered = Boolean(q || type || project || mine);
+  // After editing an entry, come back to the same filtered list.
+  const filters = new URLSearchParams(
+    Object.entries({ q, type, project, mine: mine ? "1" : "" }).filter(([, value]) => value),
+  ).toString();
+  const returnTo = `/realizelab/usage${filters ? `?${filters}` : ""}`;
 
   return (
     <div>
       <PageHeader
         title="Usage log"
-        description="Everything taken out of the chemical and filament stock. To register something, open the chemical or filament and use “Take from stock”."
+        description="Everything taken out of the chemical and filament stock. To register something, open the chemical or filament and use “Take from stock”. You can edit or delete your own entries, for example when material was brought back unused: the stock is corrected."
       />
 
       <form className="mb-4 flex flex-wrap items-center gap-2" role="search">
@@ -80,7 +85,7 @@ export default async function UsagePage({ searchParams }: PageProps<"/realizelab
       </form>
 
       <Card>
-        <UsageTable rows={rows} canDelete={profile.role === "admin"} showItem />
+        <UsageTable rows={rows} me={profile} returnTo={returnTo} showItem />
       </Card>
       <p className="mt-3 text-xs text-slate-500">
         {rows.length} entr{rows.length === 1 ? "y" : "ies"}

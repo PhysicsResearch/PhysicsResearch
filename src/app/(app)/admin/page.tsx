@@ -7,7 +7,8 @@ import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, Role } from "@/lib/types";
 import { unwrap } from "@/lib/utils";
-import { setActive, setRole } from "./actions";
+import { deleteConfirm } from "./delete-confirm";
+import { deleteUser, setActive, setRole } from "./actions";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -37,7 +38,7 @@ export default async function AdminPage() {
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Approve new accounts and choose what people can do. Click a name to see their test results and to choose which machines and chemicals they may use. When someone finishes, set them inactive: they lose access, but their records are kept."
+        description="Approve new accounts and choose what people can do. Click a name to see their test results and to choose which machines and chemicals they may use. When someone finishes, set them inactive: they lose access, but their records are kept. Delete removes the account and their records for good."
       />
 
       <Card title={`Waiting for approval (${pending.length})`}>
@@ -53,9 +54,20 @@ export default async function AdminPage() {
                     {p.email} · signed up {formatDate(p.created_at)}
                   </p>
                 </div>
-                <form action={setRole.bind(null, p.id, "member")}>
-                  <SubmitButton pendingText="Approving…">Approve</SubmitButton>
-                </form>
+                <div className="flex gap-2">
+                  <form action={setRole.bind(null, p.id, "member")}>
+                    <SubmitButton pendingText="Approving…">Approve</SubmitButton>
+                  </form>
+                  <form action={deleteUser.bind(null, p.id)}>
+                    <SubmitButton
+                      variant="dangerGhost"
+                      pendingText="Rejecting…"
+                      confirm={`Reject ${displayName(p)}'s request? Their account is deleted. They can sign up again later.`}
+                    >
+                      Reject
+                    </SubmitButton>
+                  </form>
+                </div>
               </li>
             ))}
           </ul>
@@ -136,6 +148,13 @@ export default async function AdminPage() {
                           </SubmitButton>
                         </form>
                       )}
+                      {p.id !== me.id && (
+                        <form action={deleteUser.bind(null, p.id)}>
+                          <SubmitButton variant="dangerGhost" className="!py-1 text-xs" confirm={deleteConfirm(p, true)}>
+                            Delete
+                          </SubmitButton>
+                        </form>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -176,15 +195,22 @@ export default async function AdminPage() {
                     <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.created_at)}</td>
                     <td className={`${tableClass.td} whitespace-nowrap`}>{formatDate(p.left_at)}</td>
                     <td className={`${tableClass.td} text-right`}>
-                      <form action={setActive.bind(null, p.id, true)}>
-                        <SubmitButton
-                          variant="ghost"
-                          className="!py-1 text-xs"
-                          confirm={`Make ${displayName(p)} active again? They get their ${roleInfo[p.role].label.toLowerCase()} access back.`}
-                        >
-                          Reactivate
-                        </SubmitButton>
-                      </form>
+                      <div className="flex justify-end gap-1">
+                        <form action={setActive.bind(null, p.id, true)}>
+                          <SubmitButton
+                            variant="ghost"
+                            className="!py-1 text-xs"
+                            confirm={`Make ${displayName(p)} active again? They get their ${roleInfo[p.role].label.toLowerCase()} access back.`}
+                          >
+                            Reactivate
+                          </SubmitButton>
+                        </form>
+                        <form action={deleteUser.bind(null, p.id)}>
+                          <SubmitButton variant="dangerGhost" className="!py-1 text-xs" confirm={deleteConfirm(p, false)}>
+                            Delete
+                          </SubmitButton>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 ))}

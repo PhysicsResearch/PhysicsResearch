@@ -195,6 +195,8 @@ export type Withdrawal = {
   material_left: MaterialLeft;
   user_id: string | null;
   created_at: string;
+  edited_at: string | null;
+  edited_by: string | null;
 };
 
 export type WithdrawalResult = {

@@ -202,8 +202,8 @@ export async function GuideEditView({ section, slug }: { section: GuideSection; 
           </p>
         ) : (
           <form action={deleteGuidePage.bind(null, section, page.id)} className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600">Removes the page from the guide for everyone.</p>
-            <SubmitButton variant="danger" confirm={`Delete the page “${page.title}”?`}>
+            <p className="text-sm text-slate-600">Removes the page, with its images and videos, from the guide for everyone.</p>
+            <SubmitButton variant="danger" confirm={`Delete the page “${page.title}” and its images and videos?`}>
               Delete page
             </SubmitButton>
           </form>

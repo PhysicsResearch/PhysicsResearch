@@ -6,11 +6,11 @@ import { FormMessage, SubmitButton, useFormSubmit } from "@/components/form-cont
 import { Field, inputClass } from "@/components/ui";
 import type { GuidePage } from "@/lib/types";
 import { createGuidePage, updateGuidePage } from "./actions";
+import { GUIDE_MEDIA_BUCKET, guideFileFolder, isVideoPath, removeMediaRef } from "./files";
+import { PageFiles } from "./page-files";
 import { type GuideSection, guideSites } from "./utils";
 
 export type ParentOption = { value: string; label: string };
-
-const VIDEO_FILE = /\.(mp4|m4v|webm|mov)$/i;
 
 /** Create or edit a guide page. `parents` are the pages it can be placed in (never itself or its own sub-pages). */
 export function GuidePageForm({
@@ -36,11 +36,13 @@ export function GuidePageForm({
   // Until someone clicks in the text, its cursor sits at the very start: add uploads at the end instead.
   const cursorPlaced = useRef(false);
   const [uploadKey, setUploadKey] = useState(0);
+  // The editor's current text, to show which uploaded files it uses.
+  const [text, setText] = useState(page?.content ?? "");
 
   function insertMedia(path: string | null) {
     const textarea = contentRef.current;
     if (!path || !textarea) return;
-    const what = VIDEO_FILE.test(path) ? "video" : "image";
+    const what = isVideoPath(path) ? "video" : "image";
     const position = cursorPlaced.current ? textarea.selectionStart : textarea.value.length;
     const before = textarea.value.slice(0, position).replace(/\s+$/, "");
     const after = textarea.value.slice(position).replace(/^\s+/, "");
@@ -50,6 +52,15 @@ export function GuidePageForm({
     textarea.focus();
     textarea.setSelectionRange(end, end);
     cursorPlaced.current = true;
+    setText(textarea.value);
+  }
+
+  /** A deleted file is also taken out of the text being edited (the saved page was already updated). */
+  function removeFromText(path: string) {
+    const textarea = contentRef.current;
+    if (!textarea) return;
+    textarea.value = removeMediaRef(textarea.value, path);
+    setText(textarea.value);
   }
 
   return (
@@ -114,6 +125,7 @@ export function GuidePageForm({
           id="content"
           ref={contentRef}
           onFocus={() => (cursorPlaced.current = true)}
+          onChange={(event) => setText(event.target.value)}
           name="content"
           rows={18}
           defaultValue={page?.content}
@@ -123,20 +135,30 @@ export function GuidePageForm({
 
       {page ? (
         <Field
-          label="Insert image or video"
-          hint="Click in the text where it should go, then upload (an image, or an MP4/WebM video of at most 50 MB). It appears in the text as a ![…](media:…) line: cut and paste that line to move it. Save the page to see it."
+          label="Images and videos"
+          hint="Click in the text where it should go, then upload a file, or click “Insert” next to a file already on this page (images, or MP4/WebM videos of at most 50 MB). It appears in the text as a ![…](media:…) line: cut and paste that line to move it. Save the page to see it. Deleting a file removes it at once, also from the saved page."
         >
-          <FileUpload
-            key={uploadKey}
-            bucket="training-media"
-            name="_ignored_image"
-            folder={`guide/${page.id}`}
-            accept="image/*,video/mp4,video/webm,video/quicktime"
-            onUploaded={(path) => {
-              insertMedia(path);
-              setUploadKey((k) => k + 1);
-            }}
-          />
+          <div className="space-y-3">
+            <FileUpload
+              key={uploadKey}
+              bucket={GUIDE_MEDIA_BUCKET}
+              name="_ignored_image"
+              folder={guideFileFolder(page.id)}
+              accept="image/*,video/mp4,video/webm,video/quicktime"
+              onUploaded={(path) => {
+                insertMedia(path);
+                setUploadKey((k) => k + 1);
+              }}
+            />
+            <PageFiles
+              section={section}
+              pageId={page.id}
+              text={text}
+              reloadKey={uploadKey}
+              onInsert={insertMedia}
+              onDeleted={removeFromText}
+            />
+          </div>
         </Field>
       ) : (
         <p className="text-xs text-slate-500">You can add images and videos after the page has been created.</p>

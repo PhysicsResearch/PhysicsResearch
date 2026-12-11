@@ -55,6 +55,8 @@ Tailwind CSS. Designed to be hosted on [Vercel](https://vercel.com).
    13. `20261219000000_guide_pages.sql` — the Computing & Data user guide, with a first outline of placeholder pages
    14. `20261220000000_realizelab_guides.sql` — first outline of the RealizeLab user guides (placeholder pages)
    15. `20261221000000_inactive_users.sql` — admins can set people who left inactive (no access, records kept)
+   16. `20261222000000_delete_users.sql` — admins can delete users and reject requests to join
+   17. `20261223000000_edit_withdrawals.sql` — people can edit or delete their own usage-log entries; the stock is corrected
 3. **Add the lab safety training (optional):** in a new query, paste [`supabase/seed.sql`](supabase/seed.sql) and
    **Run**. This creates the "REALIZE Lab — Safety and Usage Rules" training from the lab's Google Form quiz, as an
    **unpublished draft** (see [Reviewing the safety quiz](#reviewing-the-safety-quiz)).

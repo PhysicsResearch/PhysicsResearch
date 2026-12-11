@@ -111,7 +111,7 @@ export default async function FilamentPage({ params }: PageProps<"/realizelab/fi
           />
         </Card>
         <Card title="Usage history" className="lg:col-span-2">
-          <UsageTable rows={usage} canDelete={profile.role === "admin"} />
+          <UsageTable rows={usage} me={profile} returnTo={`/realizelab/filaments/${f.id}`} />
         </Card>
       </div>
     </div>

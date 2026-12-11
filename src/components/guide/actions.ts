@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { checkbox, errorMessage, FormError, type FormState, numberOrNull, requiredText, text } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/utils";
+import { GUIDE_MEDIA_BUCKET, guideFileFolder, listGuideFiles, removeMediaRef } from "./files";
 import { type GuideSection, guideHref, guideSites, HOME_SLUG, isGuideSection, SLUG_PATTERN, slugify } from "./utils";
 
 function pageValues(formData: FormData, { isHome }: { isHome: boolean }) {
@@ -88,6 +89,38 @@ export async function deleteGuidePage(section: GuideSection, pageId: string) {
   if (current?.slug === HOME_SLUG) throw new Error("The start page of a guide cannot be deleted; edit it instead.");
   const { error } = await supabase.from("guide_pages").delete().eq("id", pageId).eq("section", section);
   if (error) throw new Error(error.code === "23503" ? "Move or delete its sub-pages first." : error.message);
+  // Its images and videos go too. The page is already gone, so a failure here only leaves files behind.
+  try {
+    const files = await listGuideFiles(supabase.storage, pageId);
+    if (files.length > 0) await supabase.storage.from(GUIDE_MEDIA_BUCKET).remove(files.map((f) => f.path));
+  } catch {}
   refresh(section);
   redirect(guideSites[section].basePath);
+}
+
+/** Deletes an image or video uploaded to a page, and takes it out of the page's saved text. */
+export async function deleteGuideFile(section: GuideSection, pageId: string, path: string): Promise<{ error?: string }> {
+  const me = await requireAdmin();
+  checkSection(section);
+  if (!isUuid(pageId) || !path.startsWith(`${guideFileFolder(pageId)}/`) || path.split("/").includes("..")) {
+    return { error: "This file does not belong to this page." };
+  }
+  const supabase = await createClient();
+  const { data: page } = await supabase.from("guide_pages").select("content").eq("id", pageId).eq("section", section).maybeSingle();
+  if (!page) return { error: "This page no longer exists." };
+
+  const { error } = await supabase.storage.from(GUIDE_MEDIA_BUCKET).remove([path]);
+  if (error) return { error: error.message };
+
+  const content = removeMediaRef(page.content, path);
+  if (content !== page.content) {
+    const { error: saveError } = await supabase
+      .from("guide_pages")
+      .update({ content, updated_by: me.id })
+      .eq("id", pageId)
+      .eq("section", section);
+    if (saveError) return { error: `The file was deleted, but the page text could not be updated: ${saveError.message}` };
+  }
+  refresh(section);
+  return {};
 }

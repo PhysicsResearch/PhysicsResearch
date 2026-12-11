@@ -221,7 +221,7 @@ export default async function ChemicalPage({ params }: PageProps<"/realizelab/ch
           </Card>
         )}
         <Card title="Usage history" className={canTake ? "lg:col-span-2" : "lg:col-span-3"}>
-          <UsageTable rows={usage} canDelete={profile.role === "admin"} />
+          <UsageTable rows={usage} me={profile} returnTo={`/realizelab/chemicals/${c.id}`} />
         </Card>
       </div>
 

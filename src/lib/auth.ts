@@ -25,6 +25,10 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   // login page over and over without saying why.
   if (error) throw new Error(`Could not load your profile: ${error.message}`);
   if (!profile) {
+    // An admin deleted this account (or rejected the request to join), but the
+    // browser still holds a valid sign-in token: treat the visitor as signed out.
+    const { data: user, error: userError } = await supabase.auth.getUser();
+    if (userError || !user.user) return null;
     throw new Error(
       "You are signed in, but this account has no profile. Make sure every file in supabase/migrations was run in the Supabase SQL Editor.",
     );
